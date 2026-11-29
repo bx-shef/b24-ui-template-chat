@@ -1,31 +1,43 @@
-# Bitrix24 UI · chat
+# Стол сервиса · Помощник оператора доставки
 
-Самостоятельный шаблон на Node.js 24 и `@bxshefby/b24ui-nuxt@2.16.1`. Демонстрационный сценарий работает с локальными данными и без настроек портала.
+Разберите задержку посылки, перенос доставки или повреждение заказа по готовым сценариям контакт-центра.
+
+[Открыть демо](https://chat.templates.bx-shef.by/) · [Возможность Битрикс24: Контакт-центр](https://www.bitrix24.ru/features/crm/contact-center/)
+
+## Что попробовать
+
+Выберите «Задержка посылки» и отправьте запрос. Будет воспроизведён локальный ответ по сценарию; в настройках можно проверить ошибку и повтор. После перезагрузки переписка сбрасывается.
+
+## Запуск
+
+Node.js 24, Nuxt с серверным рендерингом, компоненты Bitrix24 UI. Для демо не нужны токены, портал или персональные данные.
 
 ```sh
 npm ci
+npm run dev
+```
+
+Проверка перед публикацией:
+
+```sh
 npm run lint
-npm run build
 npm run typecheck
+npm run build
 npm run preview
 ```
 
-Для разработки используйте `npm run dev`. Production-сервер также запускается командой `node .output/server/index.mjs`.
-
-## Сценарий
-
-Отправьте сообщение, дождитесь локального ответа. Проверьте отмену, очистку и повтор через переключатель «Ошибка следующего ответа».
-
-## Источники для сверки
-
-- [nuxt-ui-templates/chat @5ea0394](https://github.com/nuxt-ui-templates/chat/tree/5ea0394a891e1f467e0664b2373187ae432a2a32)
+Production-сервер запускается командой `node .output/server/index.mjs`.
 
 ## Предпросмотр
 
-![Chat · Nuxt · Bitrix24 UI](screenshots/desktop.png)
+![Помощник оператора доставки](screenshots/desktop.png)
 
-[Мобильный экран](screenshots/mobile.png)
+[Мобильный экран](screenshots/mobile.png) · [Описание для поисковых ассистентов](https://chat.templates.bx-shef.by/llms.txt)
 
-## Ресурсы BX-SHEF
+## Источники и другие примеры
 
-[Bitrix24 UI](https://b24-ui.bx-shef.by/) · [JS SDK](https://b24-js-sdk.bx-shef.by/) · [Icons](https://b24-icons.bx-shef.by/)
+[Исходный шаблон](https://github.com/nuxt-ui-templates/chat/tree/5ea0394a891e1f467e0664b2373187ae432a2a32)
+
+[Классная комната](https://starter.templates.bx-shef.by/) · [Дело и слово](https://starter-vue.templates.bx-shef.by/) · [Лавка заказов](https://dashboard.templates.bx-shef.by/) · [Контур мебели](https://dashboard-vue.templates.bx-shef.by/) · [Смена](https://docs.templates.bx-shef.by/) · [Форма дерева](https://landing.templates.bx-shef.by/) · [Маршрут](https://saas.templates.bx-shef.by/) · [Методическая](https://chat-vue.templates.bx-shef.by/) · [Бригада](https://calendar.templates.bx-shef.by/) · [Практика](https://editor.templates.bx-shef.by/)
+
+[UI](https://b24-ui.bx-shef.by/) · [JS SDK](https://b24-js-sdk.bx-shef.by/) · [Icons](https://b24-icons.bx-shef.by/)

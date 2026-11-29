@@ -1,2 +1,132 @@
-@import "tailwindcss";
-@import "@bxshefby/b24ui-nuxt";
+@import 'tailwindcss';
+@import '@bxshefby/b24ui-nuxt';
+
+@layer base {
+  :root {
+    --brand: #2e6159;
+    --paper: #faf9f6;
+    --ink: #212825;
+    --quiet: #52615c;
+    --line: #d3dad5;
+    --panel: #fff;
+  }
+  .dark {
+    --brand: #a4d9bd;
+    --paper: #18201e;
+    --ink: #eff6ef;
+    --quiet: #bccbc2;
+    --line: #46564c;
+    --panel: #26312b;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+  }
+  a:focus-visible,
+  button:focus-visible {
+    outline-offset: 3px;
+  }
+}
+.brandbar,
+.sitefoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 1rem max(5vw, 1rem);
+  color: var(--quiet);
+}
+.brandbar {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.brandname {
+  color: var(--brand);
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+.sitefoot {
+  margin-top: 3rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9rem;
+}
+.sitefoot a,
+.brandbar a:last-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+  max-width: 92rem;
+  min-height: 72vh;
+  margin: auto;
+}
+.workspace-aside {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7rem;
+  padding: 2rem 1.25rem;
+  border-right: 1px solid var(--line);
+}
+.workspace-main {
+  padding: clamp(1rem, 4vw, 4rem);
+  min-width: 0;
+}
+.workspace h1,
+.document h1 {
+  font-size: clamp(2rem, 4vw, 3.3rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  font-weight: 720;
+  margin: 0 0 1rem;
+}
+.workspace h2 {
+  font-weight: 650;
+}
+@media (max-width: 760px) {
+  .workspace {
+    display: block;
+  }
+  .workspace-aside {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 1rem;
+  }
+}
+
+.conversation {
+  align-self: center;
+  width: min(100%, 58rem);
+  margin: auto;
+}
+.conversation h1 {
+  max-width: 19ch;
+}
+.chat-intro {
+  font-size: 1.1rem;
+  line-height: 1.5;
+  max-width: 55ch;
+  color: var(--quiet);
+}
+.suggestions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin: 1.5rem 0;
+}
+.workspace-aside nav {
+  display: grid;
+  gap: 0.5rem;
+}
+.workspace-aside summary {
+  cursor: pointer;
+  margin: 0.5rem 0;
+}

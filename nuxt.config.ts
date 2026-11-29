@@ -2,15 +2,36 @@ export default defineNuxtConfig({
   modules: ['@bxshefby/b24ui-nuxt'],
   app: {
     head: {
-      title: 'Chat · Nuxt · Bitrix24 UI',
+      htmlAttrs: { lang: 'ru' },
+      title: 'Помощник оператора доставки · Стол сервиса',
       meta: [
-        { name: 'description', content: 'Отправка сообщений и локальный ответ по фиксированному правилу.' },
-        { property: 'og:title', content: 'Chat · Nuxt · Bitrix24 UI' },
-        { property: 'og:description', content: 'Отправка сообщений и локальный ответ по фиксированному правилу.' },
+        {
+          name: 'description',
+          content:
+            'Разберите задержку посылки, перенос доставки или повреждение заказа по готовым сценариям контакт-центра.'
+        },
+        { property: 'og:title', content: 'Помощник оператора доставки · Стол сервиса' },
+        {
+          property: 'og:description',
+          content:
+            'Разберите задержку посылки, перенос доставки или повреждение заказа по готовым сценариям контакт-центра.'
+        },
         { property: 'og:type', content: 'website' },
-        { property: 'og:locale', content: 'ru_RU' }
+        { property: 'og:locale', content: 'ru_RU' },
+        { property: 'og:site_name', content: 'Стол сервиса' },
+        { property: 'og:image', content: 'https://chat.templates.bx-shef.by/og.png' },
+        { property: 'og:image:width', content: '1200' },
+        { property: 'og:image:height', content: '630' },
+        { property: 'og:image:alt', content: 'Помощник оператора доставки — Служба доставки' },
+        { name: 'twitter:card', content: 'summary_large_image' }
       ],
-      htmlAttrs: { lang: 'ru' }
+      script: [
+        {
+          type: 'application/ld+json',
+          textContent:
+            '{"@context": "https://schema.org", "@type": "WebSite", "name": "Помощник оператора доставки · Стол сервиса", "url": "https://chat.templates.bx-shef.by/", "description": "Разберите задержку посылки, перенос доставки или повреждение заказа по готовым сценариям контакт-центра.", "inLanguage": "ru"}'
+        }
+      ]
     }
   },
   css: ['~/main.css']
