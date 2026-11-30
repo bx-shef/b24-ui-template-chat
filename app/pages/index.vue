@@ -117,8 +117,16 @@ onBeforeUnmount(cancel)
         <B24Button label="Повторить ответ" @click="respond" />
       </div>
       <B24ChatPrompt v-model="input" :status="status" placeholder="Сообщение" @submit="send">
-        <B24Button v-if="status === 'submitted'" type="button" label="Отменить ответ" @click="cancel" />
-        <B24Button v-else type="submit" label="Отправить" :disabled="!input.trim()" />
+        <B24ChatPromptSubmit
+          :status="status"
+          color="air-primary"
+          :disabled="status === 'ready' && !input.trim()"
+          :aria-label="
+            status === 'submitted' ? 'Отменить ответ' : status === 'error' ? 'Повторить' : 'Отправить'
+          "
+          @stop="cancel"
+          @reload="respond"
+        />
       </B24ChatPrompt>
     </div>
   </main>
