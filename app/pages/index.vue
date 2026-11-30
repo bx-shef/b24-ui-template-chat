@@ -6,6 +6,14 @@ const input = ref('')
 const status = ref<ChatStatus>('ready')
 const failNext = ref(false)
 let timer: ReturnType<typeof setTimeout> | undefined
+const history = useTemplateRef<HTMLElement>('history')
+watch(
+  () => messages.value.length,
+  () => {
+    if (history.value) history.value.scrollTop = history.value.scrollHeight
+  },
+  { flush: 'post' }
+)
 let nextId = 0
 
 function append(role: 'user' | 'assistant', text: string) {
@@ -87,12 +95,12 @@ onBeforeUnmount(cancel)
         </div>
       </details>
     </aside>
-    <div class="workspace-main conversation">
+    <div class="workspace-main conversation" :class="{ ongoing: messages.length }">
       <h1>Помощник оператора доставки</h1>
-      <p class="chat-intro">
+      <p v-if="!messages.length" class="chat-intro">
         Выберите тему или введите вопрос. Ответы воспроизводят локальный учебный сценарий.
       </p>
-      <div class="suggestions">
+      <div v-if="!messages.length" class="suggestions">
         <B24Button
           v-for="item in scenarios"
           :key="item.title"
@@ -100,7 +108,9 @@ onBeforeUnmount(cancel)
           @click="input = item.title"
         />
       </div>
-      <B24ChatMessages :messages="messages" :status="status" />
+      <div v-if="messages.length" ref="history" class="chat-history">
+        <B24ChatMessages :messages="messages" :status="status" />
+      </div>
       <p v-if="status === 'submitted'" role="status">Подготовка ответа…</p>
       <div v-if="status === 'error'" class="grid justify-items-start gap-2">
         <p role="alert">Не удалось получить ответ.</p>
