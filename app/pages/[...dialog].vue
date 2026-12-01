@@ -31,15 +31,20 @@ watch(
 const scenarios = [
   {
     title: 'Задержка посылки',
+    draft:
+      'Проверим, на каком этапе ваша посылка. После уточнения у перевозчика сообщим новый срок доставки.',
     reply:
       'Сверьте последнее сканирование с обещанным сроком. Назначьте ответственного за уточнение у перевозчика.'
   },
   {
     title: 'Перенос доставки',
+    draft: 'Поможем перенести доставку. Подскажите удобный интервал, и мы согласуем его с курьером.',
     reply: 'Запросите номер заказа и удобный интервал. После согласования передайте интервал курьеру.'
   },
   {
     title: 'Повреждение заказа',
+    draft:
+      'Поможем оформить обращение по повреждённому товару. Сохраните упаковку и приложите фото повреждения.',
     reply:
       'Зафиксируйте состояние упаковки и состав заказа. Передайте обращение специалисту по возвратам.'
   }
@@ -60,6 +65,28 @@ const visibleDialogs = computed(() =>
     item.title.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())
   )
 )
+function track(name: string) {
+  document.dispatchEvent(new CustomEvent('template-action', { detail: { name } }))
+}
+const copyFeedback = ref('')
+const lastReply = computed(() => {
+  const last = messages.value.at(-1)
+  return last?.role === 'assistant'
+    ? scenarios.find((item) => item.reply === last.parts[0]?.text)?.draft
+    : undefined
+})
+watch(lastReply, () => {
+  copyFeedback.value = ''
+})
+async function copyReply(text: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    copyFeedback.value = 'Ответ клиенту скопирован.'
+    track('response_copied')
+  } catch {
+    copyFeedback.value = 'Скопируйте текст ответа вручную.'
+  }
+}
 const history = ref<HTMLElement>()
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -68,6 +95,7 @@ function cancel() {
   status.value = 'ready'
 }
 watch(chatId, () => {
+  copyFeedback.value = ''
   cancel()
   input.value = ''
   menuOpen.value = false
@@ -109,7 +137,7 @@ function respond() {
     status.value = 'ready'
   }, 650)
 }
-async function send(question = input.value) {
+async function send(question = input.value, preset = false) {
   const text = question.trim()
   if (!text || navigating.value || status.value === 'submitted') return
   navigating.value = true
@@ -125,6 +153,7 @@ async function send(question = input.value) {
       role: 'user',
       parts: [{ type: 'text', text }]
     })
+    if (preset) track('prompt_preset_selected')
     input.value = ''
     respond()
   } finally {
@@ -132,6 +161,7 @@ async function send(question = input.value) {
   }
 }
 function clear() {
+  copyFeedback.value = ''
   cancel()
   if (dialog.value) dialog.value.messages = []
   input.value = ''
@@ -157,7 +187,10 @@ function rename() {
     <B24DashboardSidebar v-model:open="menuOpen" v-model:collapsed="collapsed" collapsible>
       <template #header="{ collapsed: compact }">
         <B24Button v-if="!compact" to="/" label="Стол сервиса" color="air-tertiary-no-accent" />
-        <B24DashboardSidebarCollapse class="hidden lg:inline-flex" />
+        <B24DashboardSidebarCollapse
+          aria-label="Свернуть или развернуть историю"
+          class="hidden lg:inline-flex"
+        />
       </template>
       <template #default="{ collapsed: compact }">
         <nav v-if="!compact" class="grid gap-3" aria-label="История диалогов">
@@ -176,6 +209,7 @@ function rename() {
       </template>
       <template #footer="{ collapsed: compact }"
         ><div v-if="!compact" class="grid gap-2">
+          <TemplateTools />
           <details>
             <summary>Настройки демо</summary>
             <B24Switch v-model="failNext" label="Ошибка следующего ответа" />
@@ -189,16 +223,12 @@ function rename() {
           <B24Button
             color="air-tertiary-no-accent"
             to="https://chat-vue.templates.bx-shef.by/"
-            label="Следующий пример"
+            label="Следующий пример: учебный центр"
           /></div
       ></template>
     </B24DashboardSidebar>
     <B24DashboardPanel class="bg-(--ui-color-bg-content-primary)">
-      <B24DashboardNavbar
-        :as="{ title: 'span' }"
-        :title="dialog?.title"
-        :toggle="false"
-      >
+      <B24DashboardNavbar :as="{ title: 'span' }" :title="dialog?.title" :toggle="false">
         <template #toggle
           ><B24Button
             class="lg:hidden"
@@ -206,18 +236,30 @@ function rename() {
             :aria-expanded="menuOpen"
             @click="menuOpen = !menuOpen"
         /></template>
-        <template #right><B24ColorModeButton /><B24DropdownMenu v-if="dialog"
+        <template #right
+          ><B24Button
+            v-if="chatId"
+            to="/"
+            class="lg:hidden"
+            size="sm"
+            label="Новый"
+            aria-label="Новый диалог" /><B24ColorModeButton /><B24DropdownMenu
+            v-if="dialog"
             :items="[
               { label: 'Переименовать', onSelect: rename },
               { label: 'Удалить', onSelect: () => (action = 'delete') }
             ]"
           >
-            <B24Button label="Действия с диалогом" use-dropdown /> </B24DropdownMenu
+            <B24Button
+              label="Действия"
+              aria-label="Действия с диалогом"
+              use-dropdown
+            /> </B24DropdownMenu
         ></template>
       </B24DashboardNavbar>
       <B24Container
         class="flex min-h-0 flex-1 flex-col w-full max-w-3xl py-5 gap-4"
-        :class="messages.length ? '' : 'justify-center'"
+        :class="messages.length ? '' : 'pt-[clamp(2rem,12svh,7rem)] lg:pt-[clamp(4rem,16vh,11rem)]'"
       >
         <p v-if="storageError" role="alert">Историю не удалось сохранить в браузере.</p>
         <template v-if="chatId && !hydrated"><p role="status">Загрузка истории…</p></template>
@@ -229,6 +271,9 @@ function rename() {
           <h1 :class="messages.length ? 'sr-only' : 'text-3xl sm:text-4xl font-bold'">
             {{ messages.length ? dialog?.title : 'Помощник оператора доставки' }}
           </h1>
+          <p v-if="!messages.length" class="max-w-xl text-pretty">
+            Выберите обращение, чтобы получить план действий и готовый текст для клиента.
+          </p>
           <div v-if="messages.length" ref="history" class="flex-1 min-h-0 overflow-y-auto">
             <B24ChatMessages :messages="messages" :status="status"
               ><template #actions="{ message }">
@@ -238,6 +283,11 @@ function rename() {
                   @click="input = messages.find((item) => item.id === message.id)?.parts[0]?.text ?? ''"
                 /> </template
             ></B24ChatMessages>
+            <B24PageCard v-if="lastReply" title="Ответ клиенту" class="chat-result mt-4">
+              <p>{{ lastReply }}</p>
+              <B24Button label="Скопировать ответ клиенту" size="sm" @click="copyReply(lastReply)" />
+              <p v-if="copyFeedback" role="status">{{ copyFeedback }}</p>
+            </B24PageCard>
           </div>
           <p v-if="status === 'submitted'" role="status">Подготовка ответа…</p>
           <p v-if="status === 'error'" role="alert">Не удалось получить ответ.</p>
@@ -265,7 +315,7 @@ function rename() {
               size="sm"
               rounded
               color="air-secondary"
-              @click="send(item.title)"
+              @click="send(item.title, true)"
             />
           </div>
         </template>
@@ -295,3 +345,22 @@ function rename() {
     </B24Modal>
   </B24DashboardGroup>
 </template>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+  .chat-result {
+    animation: reveal-reply 180ms ease-out;
+  }
+
+  @keyframes reveal-reply {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+</style>
