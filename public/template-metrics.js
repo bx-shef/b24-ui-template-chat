@@ -11,9 +11,10 @@
   function gtag() {
     window.dataLayer.push(arguments)
   }
-  window.addEventListener('message', ({ origin, source, data }) => {
-    if (origin !== location.origin || source !== parent || !data) return
-    if (data.type === 'template-init' && !config) {
+  window.addEventListener('message', ({ origin, source, data, ports }) => {
+    if (origin !== new URL(document.URL).origin || source !== parent || !data) return
+    if (data.type === 'template-init' && !config && ports.length === 1) {
+      ports[0].onmessage = ({ data }) => record(data)
       config = data
       if (/^G-[A-Z0-9]+$/.test(config.ga4)) {
         window.dataLayer = []
@@ -36,8 +37,10 @@
       }
       return
     }
+  })
+  function record(data) {
     if (!config || data.type !== 'template-metric') return
-    const url = location.origin + data.path
+    const url = new URL(document.URL).origin + data.path
     const params = {
       template_id: config.template,
       build_sha: config.sha,
@@ -50,6 +53,6 @@
         window.ym(config.metrika, 'hit', url, { title: params.page_title, params })
       else window.ym(config.metrika, 'reachGoal', data.name, params)
     }
-  })
-  parent.postMessage('template-ready', location.origin)
+  }
+  parent.postMessage('template-ready', new URL(document.URL).origin)
 })()

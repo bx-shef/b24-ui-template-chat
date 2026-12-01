@@ -18,6 +18,7 @@ const routes = new Set(
 )
 
 function publicPath(path: string) {
+  path = path.toLowerCase().replace(/\/$/, '') || '/'
   if (path === '/' || path === '/mock-first') return '/'
   if (routes.has(path)) return path
   const group = path.split('/')[1] || ''
@@ -27,7 +28,7 @@ function publicPath(path: string) {
 }
 
 let frame: HTMLIFrameElement | undefined
-let ready = false
+let port: MessagePort | undefined
 let path = '/'
 type Metric = { type: 'template-metric'; name: string; path: string }
 let pending: Metric[] = []
@@ -35,7 +36,7 @@ let pending: Metric[] = []
 function send(name: string) {
   if (!analyticsEnabled.value || !frame) return
   const message: Metric = { type: 'template-metric', name, path }
-  if (ready) frame.contentWindow?.postMessage(message, window.location.origin)
+  if (port) port.postMessage(message)
   else pending.push(message)
 }
 
@@ -43,10 +44,12 @@ function applyPreference(enabled: boolean) {
   analyticsEnabled.value = enabled && hasAnalytics
   frame?.remove()
   frame = undefined
-  ready = false
+  port?.close()
+  port = undefined
   pending = []
   if (!analyticsEnabled.value) return
   frame = document.createElement('iframe')
+  frame.sandbox.add('allow-scripts')
   frame.hidden = true
   frame.title = 'Анонимная статистика демо'
   frame.referrerPolicy = 'no-referrer'
@@ -69,13 +72,14 @@ export function installTemplateRuntime(router: Router) {
   path = publicPath(router.currentRoute.value.path)
   window.addEventListener('message', (event) => {
     if (
-      event.origin !== location.origin ||
+      event.origin !== 'null' || port ||
       !frame ||
       event.source !== frame.contentWindow ||
       event.data !== 'template-ready'
     )
       return
-    ready = true
+    const channel = new MessageChannel()
+    port = channel.port1
     frame.contentWindow?.postMessage(
       {
         type: 'template-init',
@@ -84,9 +88,10 @@ export function installTemplateRuntime(router: Router) {
         template: build.template,
         sha: build.sha
       },
-      location.origin
+      '*',
+      [channel.port2]
     )
-    for (const message of pending) frame.contentWindow?.postMessage(message, location.origin)
+    for (const message of pending) port.postMessage(message)
     pending = []
   })
   document.addEventListener('template-action', (event) => {
