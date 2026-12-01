@@ -1,2 +1,8 @@
 @import 'tailwindcss';
 @import '@bxshefby/b24ui-nuxt';
+
+@layer base {
+  body {
+    color: var(--ui-color-base-1);
+  }
+}
