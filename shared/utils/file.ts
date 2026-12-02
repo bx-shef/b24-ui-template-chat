@@ -9,8 +9,8 @@ export interface FileWithStatus {
 
 export const FILE_UPLOAD_CONFIG = {
   maxSize: '8MB',
-  types: ['image', 'application/pdf', 'text/csv'],
-  acceptPattern: 'image/*,application/pdf,.csv,text/csv'
+  types: ['image', 'application/pdf', 'text/csv', 'text/plain'],
+  acceptPattern: 'image/png,image/jpeg,image/webp,image/gif,application/pdf,.csv,text/csv,.txt,text/plain'
 } as const
 
 export function getFileIcon(mimeType: string, fileName?: string): string {

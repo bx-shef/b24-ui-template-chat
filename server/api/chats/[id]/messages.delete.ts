@@ -4,6 +4,7 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 
 export default defineEventHandler(async (event) => {
+  requireChatOperator(event)
   const db = await getChatDatabase()
   const session = await getUserSession(event)
 

@@ -136,10 +136,11 @@ function startEdit(message: UIMessage) {
 }
 
 async function saveEdit(message: UIMessage, text: string) {
+  if (!canSend()) return
   try {
     await $fetch(`/api/chats/${data.value!.id}/messages`, {
       method: 'DELETE',
-      headers: { [headerName]: csrf },
+      headers: { [headerName]: csrf, ...operatorHeaders() },
       body: { messageId: message.id, type: 'edit' }
     })
   } catch {
@@ -152,10 +153,11 @@ async function saveEdit(message: UIMessage, text: string) {
 }
 
 async function regenerateMessage(message: UIMessage) {
+  if (!canSend()) return
   try {
     await $fetch(`/api/chats/${data.value!.id}/messages`, {
       method: 'DELETE',
-      headers: { [headerName]: csrf },
+      headers: { [headerName]: csrf, ...operatorHeaders() },
       body: { messageId: message.id, type: 'regenerate' }
     })
   } catch {
@@ -298,7 +300,7 @@ onMounted(() => {
                 @submit="handleSubmit"
                 @send="onSend"
                 @stop="stop()"
-                @reload="regenerate()"
+                @reload="canSend() && regenerate()"
               />
             </template>
           </B24ChatMessages>

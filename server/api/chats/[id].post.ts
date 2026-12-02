@@ -68,7 +68,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // Web search is a provider-defined tool, each provider has its own
-  const webSearchTool = webSearch && provider.provider === 'openai' ? provider.client.tools.webSearch() : undefined
+  const webSearchTool = webSearch ? provider.searchTool : undefined
 
   const webSearchInstructions = webSearchTool
     ? `**WEB SEARCH:**
@@ -80,7 +80,9 @@ export default defineEventHandler(async (event) => {
 `
     : ''
 
+  const errorMessage = () => 'Не удалось получить ответ модели. Повторите запрос или проверьте подключение к провайдеру.'
   const stream = createUIMessageStream({
+    onError: errorMessage,
     execute: async ({ writer }) => {
       const result = streamText({
         abortSignal: AbortSignal.any([event.req.signal, AbortSignal.timeout(120_000)]),
@@ -108,9 +110,11 @@ ${webSearchInstructions}**RESPONSE QUALITY:**
           weather: weatherTool,
           ...(webSearchTool && { web_search: webSearchTool })
         },
-        providerOptions: provider.provider === 'openai' && /^(gpt-5|o[1-9])/.test(model)
+        providerOptions: provider.features.family === 'openai' && provider.features.reasoning
           ? { openai: { reasoningEffort: reasoning ? 'low' : 'none', ...(reasoning && { reasoningSummary: 'auto' }) } }
-          : provider.provider === 'deepseek' ? { deepseek: { thinking: { type: reasoning ? 'enabled' : 'disabled' } } } : undefined,
+          : provider.features.family === 'deepseek' ? { deepseek: { thinking: { type: reasoning ? 'enabled' : 'disabled' } } }
+            : provider.features.family === 'anthropic' ? { anthropic: { thinking: reasoning ? { type: 'adaptive', display: 'summarized' } : { type: 'disabled' } } }
+              : provider.features.family === 'google' ? { google: { thinkingConfig: { includeThoughts: reasoning, thinkingLevel: 'low' } } } : undefined,
         stopWhen: isStepCount(5),
         experimental_transform: smoothStream()
       })
@@ -118,13 +122,14 @@ ${webSearchInstructions}**RESPONSE QUALITY:**
       if (!chat.title) {
         writer.write({
           type: 'data-chat-title',
-          data: { message: 'Generating title...' },
+          data: { message: 'Обновление названия…' },
           transient: true
         })
       }
 
       writer.merge(toUIMessageStream({
         stream: result.stream,
+        onError: errorMessage,
         sendSources: true,
         sendReasoning: reasoning
       }))

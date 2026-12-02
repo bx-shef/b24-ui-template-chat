@@ -33,7 +33,7 @@ export default defineEventHandler(async (event) => {
   const form = await new Response(Buffer.concat(chunks), { headers: { 'content-type': event.req.headers.get('content-type') || '' } }).formData()
   const file = form.get('files')
   if (!(file instanceof File) || !file.size || file.size > maxSize) throw createError({ status: 400, message: 'Файл должен быть меньше 8 МБ.' })
-  if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'text/csv'].includes(file.type)) throw createError({ status: 415, message: 'Неподдерживаемый тип файла.' })
+  if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'application/pdf', 'text/csv', 'text/plain'].includes(file.type)) throw createError({ status: 415, message: 'Неподдерживаемый тип файла.' })
   const id = randomUUID()
   // Clean up abandoned uploads when a user leaves before creating the conversation.
   await db.delete(schema.uploads).where(sql`created_at < unixepoch() - 86400 AND chat_id NOT IN (SELECT id FROM chats)`)

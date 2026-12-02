@@ -22,7 +22,7 @@ export async function messagesForProvider(chatId: string, owner: string) {
       if (!id) throw createError({ status: 400, message: 'Выберите загруженный файл.' })
       const file = await db.query.uploads.findFirst({ where: and(eq(schema.uploads.chatId, chatId), eq(schema.uploads.owner, owner), eq(schema.uploads.id, id)) })
       if (!file) throw createError({ status: 404, message: 'Вложение отсутствует.' })
-      if (file.mediaType === 'text/csv') {
+      if (file.mediaType === 'text/csv' || file.mediaType === 'text/plain') {
         message.parts.push({ type: 'text', text: file.filename + '\n' + file.data.toString('utf8') })
       } else {
         message.parts.push({ type: 'file', filename: file.filename, mediaType: file.mediaType, url: 'data:' + file.mediaType + ';base64,' + file.data.toString('base64') })
