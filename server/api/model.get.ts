@@ -1,4 +1,4 @@
-export default defineEventHandler(() => {
-  const config = useRuntimeConfig()
-  return { model: config.gatewayKey && config.operatorToken ? config.gatewayModel : null }
-})
+import { defineEventHandler } from 'nuxt/server'
+import { publicProviderSettings } from '../utils/chat-provider'
+
+export default defineEventHandler(() => publicProviderSettings())
