@@ -22,10 +22,12 @@ npm run dev
 ```sh
 docker run -d --name b24-chat --restart unless-stopped \
   --env-file .env -p 127.0.0.1:3000:3000 \
-  -v b24-chat-data:/app/data ghcr.io/bx-shef/b24-ui-template-chat:staging
+  -e CHAT_DATA_DIR=/app/data -v b24-chat-data:/app/data ghcr.io/bx-shef/b24-ui-template-chat:staging
 ```
 
 Для существующей установки семейства укажите параметры в файле `chat.env` на хосте Compose. [Сборка и публикация](https://github.com/bx-shef/b24-ui/blob/staging/mock-first-templates-116/deploy/templates/README.md)
+
+[Возможности провайдеров, вложения и история](SERVER.md)
 
 ## Проверка
 
