@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import SettingsIcon from '@bitrix24/b24icons-vue/outline/SettingsIcon'
+const { model, models, provider, token, accessOpen } = useModels()
+</script>
+
+<template>
+  <B24SelectMenu
+    v-if="models.length"
+    v-model="model"
+    :items="models"
+    size="sm"
+    value-key="value"
+    aria-label="Модель"
+  />
+  <B24Modal v-model:open="accessOpen" title="Подключение к модели">
+    <B24Button
+      :label="models.length ? undefined : 'Подключение'"
+      :icon="SettingsIcon"
+      aria-label="Настройки подключения к модели"
+      color="air-tertiary-no-accent"
+      size="sm"
+    />
+    <template #body>
+      <p v-if="!provider?.configured">Администратору нужно подключить ИИ-провайдера на сервере.</p>
+      <B24FormField v-else-if="provider.requiresToken" label="Код доступа">
+        <B24Input v-model="token" type="password" autocomplete="off" @keydown.enter="accessOpen = false" />
+      </B24FormField>
+      <p v-else>Модель подключена на сервере.</p>
+    </template>
+    <template #footer>
+      <B24Button label="Готово" color="air-primary" @click="accessOpen = false" />
+    </template>
+  </B24Modal>
+</template>

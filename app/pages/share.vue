@@ -2,7 +2,8 @@
 import { ref, watch } from 'vue'
 import { decodeSnapshot, type Snapshot } from '../utils/sharedSnapshot'
 
-useSeoMeta({ title: 'Снимок диалога · Стол сервиса' })
+definePageMeta({ layout: false })
+useSeoMeta({ title: 'Снимок диалога · Bitrix24 UI' })
 const route = useRoute()
 const snapshot = ref<Snapshot | null>(null)
 const ready = ref(false)

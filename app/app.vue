@@ -1,21 +1,22 @@
 <script setup lang="ts">
 import { ru } from '@bxshefby/b24ui-nuxt/locale'
-import { isSnapshotPath } from './utils/sharedSnapshot'
+
 const route = useRoute()
-const canonical = 'https://chat.templates.bx-shef.by/'
-useHead({ link: [{ rel: 'canonical', href: canonical }] })
-useSeoMeta({
-  ogUrl: canonical,
-  robots: () => {
-    if (isSnapshotPath(route.path)) return 'noindex, nofollow, noarchive'
-    return route.path.startsWith('/chat/') ? 'noindex, nofollow' : 'index, follow'
-  }
+const colorMode = useColorMode()
+const color = computed(() => colorMode.value === 'dark' ? '#171717' : '#ffffff')
+await useFetch<ChatProviderStatus>('/api/model', { key: 'chat-provider' })
+
+useHead({
+  meta: [{ key: 'theme-color', name: 'theme-color', content: color }],
+  link: [{ rel: 'canonical', href: 'https://chat.templates.bx-shef.by/' }],
+  htmlAttrs: { lang: 'ru' }
 })
-useColorMode()
+useSeoMeta({ robots: () => route.path === '/' ? 'index, follow' : 'noindex, nofollow, noarchive' })
 </script>
 
 <template>
-  <B24App :locale="ru">
-    <NuxtPage />
+  <B24App :locale="ru" :toaster="{ position: 'top-right' }" :tooltip="{ delayDuration: 200 }">
+    <NuxtLoadingIndicator color="var(--ui-color-accent-main-primary)" />
+    <NuxtLayout><NuxtPage /></NuxtLayout>
   </B24App>
 </template>

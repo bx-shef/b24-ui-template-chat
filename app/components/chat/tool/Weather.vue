@@ -1,0 +1,120 @@
+<script setup lang="ts">
+import AlertIcon from '@bitrix24/b24icons-vue/outline/AlertIcon'
+import CloudIcon from '@bitrix24/b24icons-vue/outline/CloudIcon'
+import HighTemperatureIcon from '@bitrix24/b24icons-vue/outline/HighTemperatureIcon'
+import RefreshIcon from '@bitrix24/b24icons-vue/outline/RefreshIcon'
+import SunIcon from '@bitrix24/b24icons-vue/outline/SunIcon'
+const weatherIcon = (key: string) => key === 'i-lucide-sun' ? SunIcon : CloudIcon
+const props = defineProps<{
+  invocation: WeatherUIToolInvocation
+}>()
+
+const color = computed(() => {
+  return ({
+    'output-available': 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600 dark:from-sky-500 dark:via-blue-600 dark:to-indigo-700 text-white',
+    'output-error': 'bg-muted text-error'
+  })[props.invocation.state as string] || 'bg-muted text-white'
+})
+
+const icon = computed(() => {
+  return ({
+    'input-available': CloudIcon,
+    'output-error': AlertIcon
+  })[props.invocation.state as string] || RefreshIcon
+})
+
+const message = computed(() => {
+  return ({
+    'input-available': 'Загружаю прогноз…',
+    'output-error': 'Не удалось получить прогноз'
+  })[props.invocation.state as string] || 'Загружаю прогноз…'
+})
+</script>
+
+<template>
+  <div class="rounded-xl px-5 py-4 my-5" :class="color">
+    <template v-if="invocation.state === 'output-available'">
+      <div class="flex items-start justify-between mb-3">
+        <div class="flex items-baseline">
+          <span class="text-4xl font-bold">{{ invocation.output.temperature }}°</span>
+          <span class="text-base text-white/80">C</span>
+        </div>
+        <div class="text-right">
+          <div class="text-base font-medium mb-1">
+            {{ invocation.output.location }}
+          </div>
+          <div class="text-xs text-white/70">
+            H:{{ invocation.output.temperatureHigh }}° L:{{ invocation.output.temperatureLow }}°
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <component
+            :is="weatherIcon(invocation.output.condition.icon)"
+            class="size-6 text-white"
+          />
+          <div class="text-sm font-medium">
+            {{ invocation.output.condition.text }}
+          </div>
+        </div>
+
+        <div class="flex gap-3 text-xs">
+          <div class="flex items-center gap-1">
+            <component :is="HighTemperatureIcon" class="size-3 text-white/70" />
+            <span>{{ invocation.output.humidity }}%</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <component :is="CloudIcon" class="size-3 text-white/70" />
+            <span>{{ invocation.output.windSpeed }} км/ч</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="invocation.output.dailyForecast.length > 0" class="flex items-center justify-between">
+        <div
+          v-for="(forecast, index) in invocation.output.dailyForecast"
+          :key="index"
+          class="flex flex-col items-center gap-1.5"
+        >
+          <div class="text-xs text-white/70 font-medium">
+            {{ forecast.day }}
+          </div>
+
+          <component
+            :is="weatherIcon(forecast.condition.icon)"
+            class="size-5 text-white"
+          />
+          <div class="text-xs font-medium">
+            <div>
+              {{ forecast.high }}°
+            </div>
+            <div class="text-white/60">
+              {{ forecast.low }}°
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="flex items-center justify-center py-3">
+        <div class="text-xs">
+          Нет данных прогноза
+        </div>
+      </div>
+    </template>
+
+    <div v-else class="flex items-center justify-center h-44">
+      <div class="text-center">
+        <component
+          :is="icon"
+          class="size-8 mx-auto mb-2"
+          :class="[invocation.state === 'input-streaming' && 'animate-spin']"
+        />
+        <div class="text-sm">
+          {{ message }}
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
