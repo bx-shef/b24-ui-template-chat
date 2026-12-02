@@ -17,6 +17,7 @@
   "dependencies": {
     "@ai-sdk/vue": "4.0.179",
     "@bxshefby/b24ui-nuxt": "2.16.1",
+    "@wllama/wllama": "4.0.0",
     "ai": "7.0.179",
     "nuxt": "4.7.0",
     "tailwindcss": "4.3.5",

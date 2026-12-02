@@ -31,7 +31,7 @@ watch(
 const dialog = computed(() => dialogs.value.find((item) => item.id === chatId.value))
 const firstMessage = ref<{ id: string; text: string }>()
 const panel = ref<{ clear(): void }>()
-const mode = ref<'local' | 'gateway'>('local')
+const mode = ref<'local' | 'device' | 'gateway'>('local')
 const token = ref('')
 const { data: modelConfig } = await useFetch('/api/model')
 const menuOpen = ref(false)
@@ -50,7 +50,7 @@ watch(chatId, () => {
   action.value = null
 })
 function save(id: string, list: Dialog['messages']) {
-  const target = dialogs.value.find(item => item.id === id)
+  const target = dialogs.value.find((item) => item.id === id)
   if (target) target.messages = list
 }
 async function start(text: string) {
@@ -151,9 +151,7 @@ function rename() {
       </B24DashboardNavbar>
       <B24Container
         class="flex min-h-0 flex-1 flex-col w-full max-w-3xl py-5 gap-4"
-        :class="
-          dialog?.messages.length ? '' : 'pt-[clamp(2rem,12svh,7rem)] lg:pt-[clamp(4rem,16vh,11rem)]'
-        "
+        :class="dialog?.messages.length ? '' : 'justify-center-safe overflow-y-auto gap-4 sm:gap-6 py-8'"
       >
         <p v-if="storageError" role="alert">Историю не удалось сохранить в браузере.</p>
         <template v-if="chatId && !hydrated"><p role="status">Загрузка истории…</p></template>

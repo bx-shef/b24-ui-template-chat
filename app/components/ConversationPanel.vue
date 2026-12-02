@@ -16,11 +16,16 @@ const emit = defineEmits<{
   started: []
   simulatedError: []
 }>()
-const mode = defineModel<'local' | 'gateway'>('mode', { required: true })
+const mode = defineModel<'local' | 'device' | 'gateway'>('mode', { required: true })
 const token = defineModel<string>('token', { required: true })
 const remote = new DefaultChatTransport({
   api: '/api/respond',
   headers: () => ({ authorization: 'Bearer ' + token.value })
+})
+const deviceProgress = ref('')
+let releaseDevice: (() => void) | undefined
+watch(mode, (next, previous) => {
+  if (previous === 'device' && next !== 'device') releaseDevice?.()
 })
 const transport: ChatTransport<UIMessage> = {
   async sendMessages(request) {
@@ -28,13 +33,21 @@ const transport: ChatTransport<UIMessage> = {
       emit('simulatedError')
       throw new Error('Проверка повторной отправки')
     }
+    if (mode.value === 'device') {
+      deviceProgress.value = 'Загружаем среду модели…'
+      const { deviceTransport, releaseDeviceModel } = await import('../utils/deviceChat')
+      releaseDevice = releaseDeviceModel
+      return deviceTransport((text) => {
+        deviceProgress.value = text
+      }).sendMessages(request)
+    }
     return (mode.value === 'gateway' ? remote : localTransport).sendMessages(request)
   },
   async reconnectToStream() {
     return null
   }
 }
-const { messages, status, sendMessage, regenerate, stop, clearError } = useChat({
+const { messages, status, error, sendMessage, regenerate, stop, clearError } = useChat({
   id: props.dialog?.id,
   messages: props.dialog?.messages ?? [],
   transport,
@@ -56,13 +69,20 @@ const draft = computed(() => {
 })
 const models = computed(() => [
   { value: 'local', label: 'Памятка оператора' },
+  { value: 'device', label: 'Qwen на устройстве · 429 МБ' },
   ...(props.gatewayModel ? [{ value: 'gateway', label: props.gatewayModel }] : [])
 ])
 function track(name: string) {
   document.dispatchEvent(new CustomEvent('template-action', { detail: { name } }))
 }
 const threadId = props.dialog?.id
-watch(messages, list => { if (threadId) emit('save', threadId, list) }, { flush: 'sync' })
+watch(
+  messages,
+  (list) => {
+    if (threadId) emit('save', threadId, list)
+  },
+  { flush: 'sync' }
+)
 onMounted(() => {
   if (!props.initial) return
   const text = props.initial
@@ -71,6 +91,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   void stop()
+  releaseDevice?.()
 })
 
 async function submit(text = input.value, attachments = files.value, preset = false) {
@@ -165,8 +186,9 @@ defineExpose({ clear })
     {{ dialog?.title || 'Помощник оператора доставки' }}
   </h1>
   <p v-if="!messages.length" class="max-w-xl">
-    Опишите вопрос своими словами. Памятка соберёт карточку обращения и предложит следующий шаг для
-    оператора.
+    {{ mode === 'local'
+      ? 'Опишите вопрос своими словами. Памятка соберёт карточку обращения и предложит следующий шаг для оператора.'
+      : 'Задайте вопрос модели. В следующих сообщениях можно уточнять детали и дополнять вопрос текстовым файлом.' }}
   </p>
   <div v-if="messages.length" class="flex-1 min-h-0 overflow-y-auto">
     <B24ChatMessages :messages="messages" :status="status">
@@ -194,18 +216,27 @@ defineExpose({ clear })
       <B24Button label="Скопировать ответ клиенту" size="sm" @click="copy(draft)" />
     </B24PageCard>
   </div>
+  <B24Button
+    v-if="status === 'ready' && last?.role === 'user'"
+    label="Повторить ответ"
+    size="sm"
+    class="self-start"
+    @click="regenerate()"
+  />
   <p v-if="feedback" role="status">{{ feedback }}</p>
   <p v-if="status === 'error'" role="alert">
-    Не удалось получить ответ. Проверьте доступ к модели или повторите отправку.
+    {{
+      mode === 'device'
+        ? error?.message || 'Не удалось получить ответ на устройстве.'
+        : 'Не удалось получить ответ. Проверьте доступ к модели или повторите отправку.'
+    }}
   </p>
-  <p v-if="status === 'submitted'" role="status">Подготовка ответа…</p>
+  <p v-if="status === 'submitted'" role="status">
+    {{ mode === 'device' ? deviceProgress : 'Подготовка ответа…' }}
+  </p>
   <div v-if="editing" class="flex items-center gap-2">
     <span>Новая версия заменит продолжение с этого сообщения.</span>
-    <B24Button
-      size="xs"
-      label="Отменить правку"
-      @click="cancelEdit"
-    />
+    <B24Button size="xs" label="Отменить правку" @click="cancelEdit" />
   </div>
   <B24ChatPrompt
     v-model="input"
@@ -214,6 +245,11 @@ defineExpose({ clear })
     :multiple="false"
     accept=".txt,.md,.csv"
     :status="status"
+    variant="outline"
+    :b24ui="{
+      root: 'shadow-sm border border-(--ui-color-design-outline-stroke) focus-within:ring-2 focus-within:ring-(--ui-color-design-outline-focused-stroke)',
+      footer: 'justify-between'
+    }"
     placeholder="Сообщение"
     @submit="submit()"
     @send="sendQueued"
@@ -222,14 +258,12 @@ defineExpose({ clear })
       <div class="flex flex-wrap items-center gap-1">
         <B24Button size="xs" color="air-tertiary-no-accent" label="Вложить текст" @click="open" />
         <B24Select
-          v-if="gatewayModel"
           v-model="mode"
           :items="models"
           :disabled="busy"
           aria-label="Модель ответа"
           size="xs"
         />
-        <span v-else class="text-xs">Локальная памятка</span>
       </div>
     </template>
     <B24ChatPromptSubmit
@@ -241,6 +275,11 @@ defineExpose({ clear })
       @reload="regenerate()"
     />
   </B24ChatPrompt>
+  <p v-if="mode === 'device'" class="text-sm">
+    При первой отправке браузер скачает Qwen2.5 0.5B с Hugging Face (около 429 МБ) и сохранит её на
+    устройстве. Вопрос, вложение и ответ обрабатываются здесь. Модель использует последние сообщения,
+    которые помещаются в контекст.
+  </p>
   <label v-if="mode === 'gateway'" class="grid gap-1 text-sm"
     >Код доступа к модели
     <B24Input v-model="token" type="password" autocomplete="off" />
