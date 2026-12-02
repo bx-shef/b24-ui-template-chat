@@ -257,7 +257,7 @@ onMounted(() => {
               <B24ChatAttachment
                 v-for="(part, index) in parts"
                 :key="`${message.id}-${index}`"
-                :name="removeRandomSuffix(getFileName(part.url))"
+                :name="part.filename || removeRandomSuffix(getFileName(part.url))"
                 :type="part.mediaType"
                 :url="part.url"
               />

@@ -71,7 +71,6 @@ function getChatActions(item: { id: string, label: string }): DropdownMenuItem[]
 }
 
 defineShortcuts({
-  meta_k: () => { searchOpen.value = true },
   meta_o: () => {
     navigateTo('/')
   }

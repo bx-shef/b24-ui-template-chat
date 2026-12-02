@@ -141,8 +141,8 @@ const quickChats = [
               :icon="quickChat.icon"
               :label="quickChat.label"
               size="sm"
-              color="air-tertiary-no-accent"
-              class="rounded-full"
+              color="air-secondary-no-accent"
+              rounded
               @click="createChat(quickChat.label)"
             />
           </div>

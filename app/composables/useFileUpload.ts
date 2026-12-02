@@ -192,6 +192,7 @@ function toFileParts(files: FileWithStatus[]) {
     .map(f => ({
       type: 'file' as const,
       mediaType: f.file.type,
+      filename: f.file.name,
       url: f.uploadedUrl!
     }))
 }
