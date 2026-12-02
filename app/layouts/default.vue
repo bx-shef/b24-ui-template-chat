@@ -78,11 +78,11 @@ defineShortcuts({
 </script>
 
 <template>
-  <B24DashboardGroup unit="rem">
+  <B24DashboardGroup unit="px">
     <B24DashboardSidebar
       id="default"
       v-model:open="sidebarOpen"
-      :min-size="12"
+      :min-size="192"
       collapsible
       resizable
       class="border-r-0 py-4 dark:[--ui-bg-elevated:var(--ui-color-neutral-900)]"
