@@ -22,6 +22,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test --if-present
       - run: npm run build
+      - run: npm run test:integration --if-present
       - name: Chromium на собранном приложении
         run: |
           set -euo pipefail
