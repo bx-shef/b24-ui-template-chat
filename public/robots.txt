@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://chat.templates.bx-shef.by/sitemap.xml

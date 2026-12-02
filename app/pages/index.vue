@@ -1,76 +1,146 @@
 <script setup lang="ts">
-import type { ChatStatus, UIMessage } from 'ai'
-
-const messages = ref<UIMessage[]>([])
 const input = ref('')
-const status = ref<ChatStatus>('ready')
-const failNext = ref(false)
-let timer: ReturnType<typeof setTimeout> | undefined
-let nextId = 0
+const loading = ref(false)
+const chatId = crypto.randomUUID()
+const { canSend } = useModels()
+const toast = useToast()
 
-function append(role: 'user' | 'assistant', text: string) {
-  messages.value.push({ id: String(++nextId), role, parts: [{ type: 'text', text }] })
+const { user } = useUserSession()
+
+const greeting = computed(() => {
+  const hour = new Date().getHours()
+  let timeGreeting = 'Добрый вечер'
+  if (hour < 12) timeGreeting = 'Доброе утро'
+  else if (hour < 18) timeGreeting = 'Добрый день'
+
+  const name = user.value?.name?.split(' ')[0] || user.value?.username
+
+  return name ? `${timeGreeting}, ${name}` : `${timeGreeting}`
+})
+
+const {
+  files,
+  promptFiles,
+  uploading,
+  uploadedFiles,
+  clearFiles
+} = useFileUploadWithStatus(chatId)
+
+const { csrf, headerName } = useCsrf()
+
+async function createChat(prompt: string) {
+  if (loading.value) return
+  input.value = prompt
+  if (!canSend()) return
+  loading.value = true
+
+  const parts: Array<{ type: string, text?: string, mediaType?: string, url?: string }> = prompt.trim() ? [{ type: 'text', text: prompt }] : []
+
+  if (uploadedFiles.value.length > 0) {
+    parts.push(...uploadedFiles.value)
+  }
+
+  try {
+    const chat = await $fetch('/api/chats', {
+      method: 'POST',
+      headers: { [headerName]: csrf },
+      body: {
+        id: chatId,
+        message: {
+          role: 'user',
+          parts
+        }
+      }
+    })
+    refreshNuxtData('chats')
+    await navigateTo(`/chat/${chat?.id}`)
+    clearFiles()
+  } catch {
+    toast.add({ description: 'Не удалось создать чат. Попробуйте ещё раз.', color: 'danger' })
+  } finally {
+    loading.value = false
+  }
 }
 
-function respond() {
-  const fail = failNext.value
-  failNext.value = false
-  status.value = 'submitted'
-  timer = setTimeout(() => {
-    timer = undefined
-    if (fail) {
-      status.value = 'error'
-      return
-    }
-    append('assistant', 'Сообщение получено. Это локальный демонстрационный ответ.')
-    status.value = 'ready'
-  }, 650)
+async function onSubmit() {
+  if (uploading.value || (!input.value.trim() && !uploadedFiles.value.length)) return
+
+  await createChat(input.value)
 }
 
-function send() {
-  const text = input.value.trim()
-  if (!text || status.value === 'submitted') return
-  append('user', text)
-  input.value = ''
-  respond()
-}
-
-function cancel() {
-  clearTimeout(timer)
-  timer = undefined
-  status.value = 'ready'
-}
-
-function clear() {
-  cancel()
-  messages.value = []
-  input.value = ''
-  failNext.value = false
-}
-
-onBeforeUnmount(cancel)
+const quickChats = [
+  {
+    label: 'Для чего нужен Bitrix24 UI?',
+    icon: 'i-bx24-outline-layers'
+  },
+  {
+    label: 'Помоги создать composable для Vue',
+    icon: 'i-bx24-outline-developer-resources'
+  },
+  {
+    label: 'Расскажи про UnJS',
+    icon: 'i-bx24-outline-apps'
+  },
+  {
+    label: 'Для чего нужен VueUse?',
+    icon: 'i-bx24-outline-idea-lamp'
+  },
+  {
+    label: 'Как использовать Tailwind CSS?',
+    icon: 'i-bx24-outline-design'
+  },
+  {
+    label: 'Какая погода в Бордо?',
+    icon: 'i-bx24-outline-sun'
+  },
+  {
+    label: 'Построй диаграмму продаж',
+    icon: 'i-bx24-outline-trend-up'
+  }
+]
 </script>
 
 <template>
-  <B24Container class="grid gap-4 py-8 text-(--ui-color-base-0)">
-    <h1 class="text-3xl font-bold">
-      Демо-чат
-    </h1>
-    <div class="flex flex-wrap gap-2">
-      <B24Button label="Очистить историю" @click="clear" />
-      <label class="self-center"><input v-model="failNext" type="checkbox"> Ошибка следующего ответа</label>
-    </div>
-    <B24ChatMessages :messages="messages" :status="status" />
-    <p v-if="status === 'submitted'" role="status">
-      Подготовка ответа…
-    </p>
-    <div v-if="status === 'error'" class="grid justify-items-start gap-2">
-      <p role="alert">Не удалось получить ответ.</p>
-      <B24Button label="Повторить ответ" @click="respond" />
-    </div>
-    <B24ChatPrompt v-model="input" :status="status" placeholder="Сообщение" @submit="send">
-      <B24Button v-if="status === 'submitted'" type="button" label="Отменить ответ" @click="cancel" />
-      <B24Button v-else type="submit" label="Отправить" :disabled="!input.trim()" />
-    </B24ChatPrompt>
-  </B24Container>
+  <B24DashboardPanel
+    id="home"
+    class="min-h-0!"
+    :b24ui="{ body: 'p-0 sm:p-0' }"
+  >
+    <template #header>
+      <ChatNavbar />
+    </template>
+
+    <template #body>
+      <div class="flex flex-1">
+        <B24Container class="flex-1 flex flex-col justify-center gap-4 sm:gap-6 py-8">
+          <h1 class="text-3xl sm:text-4xl text-highlighted font-bold">
+            {{ greeting }}
+          </h1>
+
+          <ChatPrompt
+            v-model="input"
+            v-model:files="promptFiles"
+            :disabled="loading"
+            :uploads="files"
+            :uploading="uploading"
+            class="[view-transition-name:chat-prompt]"
+            @submit="onSubmit"
+          />
+
+          <div class="flex flex-wrap gap-2">
+            <B24Button
+              v-for="quickChat in quickChats"
+              :key="quickChat.label"
+              :icon="quickChat.icon"
+              :label="quickChat.label"
+              size="sm"
+              color="air-secondary-no-accent"
+              rounded
+              @click="createChat(quickChat.label)"
+            />
+          </div>
+        </B24Container>
+      </div>
+    </template>
+  </B24DashboardPanel>
 </template>
