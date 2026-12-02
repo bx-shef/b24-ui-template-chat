@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { useChat } from '@ai-sdk/vue'
+import LikeIcon from '@bitrix24/b24icons-vue/outline/LikeIcon'
+import DislikeIcon from '@bitrix24/b24icons-vue/outline/DislikeIcon'
 import { DefaultChatTransport, type ChatTransport, type UIMessage } from 'ai'
 import { localTransport, messageText, presets } from '../utils/dispatch'
-import type { Dialog } from '../utils/dialogs'
+import type { Dialog, MessageVote } from '../utils/dialogs'
 
 const props = defineProps<{
   dialog?: Dialog
@@ -13,6 +15,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   start: [text: string]
   save: [id: string, messages: UIMessage[]]
+  vote: [id: string, choice: MessageVote | null]
   started: []
   simulatedError: []
 }>()
@@ -164,6 +167,12 @@ async function copy(text: string) {
     feedback.value = 'Скопируйте текст ответа вручную.'
   }
 }
+function retry(message?: UIMessage) {
+  const target = message ?? last.value
+  if (target?.role === 'assistant') emit('vote', target.id, null)
+  void regenerate(message ? { messageId: message.id } : undefined)
+}
+
 function cancelEdit() {
   editing.value = ''
   input.value = ''
@@ -206,7 +215,27 @@ defineExpose({ clear })
             :disabled="busy"
             size="xs"
             label="Повторить ответ"
-            @click="regenerate({ messageId: message.id })"
+            @click="retry(message)"
+          />
+          <B24Button
+            size="xs"
+            :icon="LikeIcon"
+            title="Полезный ответ"
+            aria-label="Полезный ответ"
+            :aria-pressed="dialog?.votes?.[message.id] === 'up'"
+            :color="dialog?.votes?.[message.id] === 'up' ? 'air-selection' : 'air-tertiary-no-accent'"
+            :disabled="busy"
+            @click="emit('vote', message.id, 'up')"
+          />
+          <B24Button
+            size="xs"
+            :icon="DislikeIcon"
+            title="Неполезный ответ"
+            aria-label="Неполезный ответ"
+            :aria-pressed="dialog?.votes?.[message.id] === 'down'"
+            :color="dialog?.votes?.[message.id] === 'down' ? 'air-selection' : 'air-tertiary-no-accent'"
+            :disabled="busy"
+            @click="emit('vote', message.id, 'down')"
           />
         </template>
       </template>
@@ -221,7 +250,7 @@ defineExpose({ clear })
     label="Повторить ответ"
     size="sm"
     class="self-start"
-    @click="regenerate()"
+    @click="retry()"
   />
   <p v-if="feedback" role="status">{{ feedback }}</p>
   <p v-if="status === 'error'" role="alert">
@@ -272,7 +301,7 @@ defineExpose({ clear })
       :disabled="reading || (status === 'ready' && !input.trim() && !files.length)"
       :aria-label="busy ? 'Отменить ответ' : status === 'error' ? 'Повторить ответ' : 'Отправить'"
       @stop="stop"
-      @reload="regenerate()"
+      @reload="retry()"
     />
   </B24ChatPrompt>
   <p v-if="mode === 'device'" class="text-sm">

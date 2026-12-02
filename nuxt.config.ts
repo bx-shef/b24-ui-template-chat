@@ -33,5 +33,13 @@ export default defineNuxtConfig({
       ]
     }
   },
+  routeRules: {
+    '/share': {
+      headers: {
+        'referrer-policy': 'no-referrer',
+        'x-robots-tag': 'noindex, nofollow, noarchive'
+      }
+    }
+  },
   css: ['~/main.css']
 })

@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import type { Router } from 'vue-router'
 import build from '../../template-build.json'
+import { isSnapshotPath } from './sharedSnapshot'
 
 export { build }
 export const analyticsEnabled = ref(false)
@@ -30,6 +31,8 @@ function publicPath(path: string) {
 let frame: HTMLIFrameElement | undefined
 let port: MessagePort | undefined
 let path = '/'
+let hasConsent = false
+let snapshotPage = false
 type Metric = { type: 'template-metric'; name: string; path: string }
 let pending: Metric[] = []
 
@@ -41,7 +44,7 @@ function send(name: string) {
 }
 
 function applyPreference(enabled: boolean) {
-  analyticsEnabled.value = enabled && hasAnalytics
+  analyticsEnabled.value = enabled && hasAnalytics && !snapshotPage
   frame?.remove()
   frame = undefined
   port?.close()
@@ -59,17 +62,18 @@ function applyPreference(enabled: boolean) {
 }
 
 export function toggleAnalytics() {
-  const enabled = !analyticsEnabled.value
+  hasConsent = !hasConsent
   try {
-    localStorage.setItem(preference, enabled ? 'on' : 'off')
+    localStorage.setItem(preference, hasConsent ? 'on' : 'off')
   } catch {
     /* Private browsing */
   }
-  applyPreference(enabled)
+  applyPreference(hasConsent)
 }
 
 export function installTemplateRuntime(router: Router) {
   path = publicPath(router.currentRoute.value.path)
+  snapshotPage = isSnapshotPath(router.currentRoute.value.path)
   window.addEventListener('message', (event) => {
     if (
       event.origin !== 'null' || port ||
@@ -101,12 +105,20 @@ export function installTemplateRuntime(router: Router) {
   router.afterEach((to, _from, failure) => {
     if (failure) return
     const next = publicPath(to.path)
+    const nextSnapshotPage = isSnapshotPath(to.path)
+    if (nextSnapshotPage !== snapshotPage) {
+      path = next
+      snapshotPage = nextSnapshotPage
+      applyPreference(hasConsent)
+      return
+    }
     if (next === path) return
     path = next
     send('page_view')
   })
   try {
-    applyPreference(localStorage.getItem(preference) === 'on')
+    hasConsent = localStorage.getItem(preference) === 'on'
+    applyPreference(hasConsent)
   } catch {
     /* Storage unavailable */
   }

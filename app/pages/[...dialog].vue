@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { key, readDialogs, type Dialog } from '../utils/dialogs'
+import {
+  key,
+  keepMessageVotes,
+  readDialogs,
+  updateMessageVote,
+  type Dialog,
+  type MessageVote
+} from '../utils/dialogs'
 definePageMeta({
   key: 'conversation',
   validate: (route) => route.path === '/' || /^\/chat\/[\w-]+$/.test(route.path)
@@ -40,6 +47,7 @@ const failNext = ref(false)
 const search = ref('')
 const action = ref<'rename' | 'delete' | null>(null)
 const newTitle = ref('')
+const shareOpen = ref(false)
 const visibleDialogs = computed(() =>
   dialogs.value.filter((item) =>
     item.title.toLocaleLowerCase().includes(search.value.trim().toLocaleLowerCase())
@@ -48,10 +56,16 @@ const visibleDialogs = computed(() =>
 watch(chatId, () => {
   menuOpen.value = false
   action.value = null
+  shareOpen.value = false
 })
 function save(id: string, list: Dialog['messages']) {
   const target = dialogs.value.find((item) => item.id === id)
-  if (target) target.messages = list
+  if (!target) return
+  target.messages = list
+  if (target.votes) target.votes = keepMessageVotes(list, target.votes)
+}
+function vote(id: string, choice: MessageVote | null) {
+  if (dialog.value) updateMessageVote(dialog.value, id, choice)
 }
 async function start(text: string) {
   const id = crypto.randomUUID()
@@ -138,6 +152,11 @@ function rename() {
             aria-label="Новый диалог" /><B24ColorModeButton /><B24DropdownMenu
             v-if="dialog"
             :items="[
+              {
+                label: 'Поделиться снимком',
+                disabled: !dialog.messages.length,
+                onSelect: () => (shareOpen = true)
+              },
               { label: 'Переименовать', onSelect: rename },
               { label: 'Удалить', onSelect: () => (action = 'delete') }
             ]"
@@ -173,9 +192,11 @@ function rename() {
           @started="firstMessage = undefined"
           @start="start"
           @save="save"
+          @vote="vote"
         />
       </B24Container>
     </B24DashboardPanel>
+    <ChatShareDialog v-model:open="shareOpen" :dialog="dialog" />
     <B24Modal
       :open="!!action"
       :title="action === 'rename' ? 'Переименовать диалог' : 'Удалить диалог?'"
