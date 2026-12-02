@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import AiReflectionIcon from '@bitrix24/b24icons-vue/outline/AiReflectionIcon'
-import AttachIcon from '@bitrix24/b24icons-vue/outline/AttachIcon'
-import EarthIcon from '@bitrix24/b24icons-vue/outline/EarthIcon'
-import PlusMIcon from '@bitrix24/b24icons-vue/outline/PlusMIcon'
 import type { DropdownMenuItem } from '@bxshefby/b24ui-nuxt/components/DropdownMenu.vue'
 
 const props = defineProps<{
@@ -24,12 +20,12 @@ defineShortcuts({
 
 const items = computed<DropdownMenuItem[][]>(() => [[{
   label: 'Добавить файлы или фото',
-  icon: AttachIcon,
+  icon: 'i-bx24-outline-attach',
   kbds: ['meta', 'U'],
   onSelect: () => props.open()
 }], [{
   label: 'Поиск в интернете',
-  icon: EarthIcon,
+  icon: 'i-bx24-outline-earth',
   type: 'checkbox',
   disabled: !active.value?.webSearch,
   checked: !!active.value?.webSearch && webSearch.value,
@@ -39,7 +35,7 @@ const items = computed<DropdownMenuItem[][]>(() => [[{
   onSelect: (e: Event) => e.preventDefault()
 }, {
   label: 'Режим рассуждения',
-  icon: AiReflectionIcon,
+  icon: 'i-bx24-outline-ai-reflection',
   type: 'checkbox',
   disabled: !active.value?.reasoning,
   checked: !!active.value?.reasoning && reasoning.value,
@@ -58,7 +54,7 @@ const items = computed<DropdownMenuItem[][]>(() => [[{
     size="sm"
   >
     <B24Button
-      :icon="PlusMIcon"
+      icon="i-bx24-outline-plus-m"
       color="air-tertiary-no-accent"
       size="sm"
       aria-label="Открыть меню сообщения"

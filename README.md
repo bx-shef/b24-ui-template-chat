@@ -23,7 +23,7 @@ npm run dev
 
 ## Запуск на Node.js 24
 
-Скопируйте `.env.example` в `.env` и задайте параметры провайдера. Переменная `CHAT_PROVIDER` принимает `openai`, `deepseek` и `compatible`. Укажите в `CHAT_API_KEY` секрет провайдера и в `CHAT_MODEL` идентификатор модели своего аккаунта. Для совместимого сервиса укажите базовый адрес API в `CHAT_BASE_URL`. Код `CHAT_OPERATOR_TOKEN` даёт пользователю доступ к расходованию токенов модели. В интерфейсе его можно ввести в настройках подключения.
+Скопируйте `.env.example` в `.env` и задайте параметры провайдера. Переменная `CHAT_PROVIDER` принимает `openai`, `deepseek`, `gateway` и `compatible`. Укажите в `CHAT_API_KEY` секрет провайдера и в `CHAT_MODEL` идентификатор модели своего аккаунта. Дополнительные разрешённые модели перечислите в `CHAT_MODELS` через запятую. Режим `gateway` поддерживает исходные семейства Claude, Gemini и OpenAI через AI Gateway. Для совместимого сервиса укажите базовый адрес API в `CHAT_BASE_URL`. Код `CHAT_OPERATOR_TOKEN` даёт пользователю доступ к расходованию токенов модели. В интерфейсе его можно ввести в настройках подключения.
 
 ```sh
 npm ci
@@ -50,7 +50,8 @@ docker run -d --name b24-chat --restart unless-stopped \
 npm run lint
 npm run typecheck
 npm run build
+npm run test:integration
 node .output/server/index.mjs
 ```
 
-[Chat Vue](https://chat-vue.templates.bx-shef.by/) · [Библиотека Битрикс24 UI](https://github.com/bx-shef/b24-ui) · [JS SDK](https://github.com/bx-shef/b24-js-sdk) · [Иконки](https://github.com/bitrix24/b24icons)
+[Chat Vue](https://chat-vue.templates.bx-shef.by/) · [Библиотека Битрикс24 UI](https://github.com/bx-shef/b24-ui) · [JS SDK](https://github.com/bx-shef/b24-js-sdk) · [Иконки](https://github.com/bx-shef/b24-icons)

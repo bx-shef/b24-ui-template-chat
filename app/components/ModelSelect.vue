@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import SettingsIcon from '@bitrix24/b24icons-vue/outline/SettingsIcon'
 const { model, models, provider, token, accessOpen } = useModels()
 </script>
 
@@ -15,7 +14,7 @@ const { model, models, provider, token, accessOpen } = useModels()
   <B24Modal v-model:open="accessOpen" title="Подключение к модели">
     <B24Button
       :label="models.length ? undefined : 'Подключение'"
-      :icon="SettingsIcon"
+      icon="i-bx24-outline-settings"
       aria-label="Настройки подключения к модели"
       color="air-tertiary-no-accent"
       size="sm"

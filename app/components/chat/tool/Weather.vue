@@ -1,10 +1,5 @@
 <script setup lang="ts">
-import AlertIcon from '@bitrix24/b24icons-vue/outline/AlertIcon'
-import CloudIcon from '@bitrix24/b24icons-vue/outline/CloudIcon'
-import HighTemperatureIcon from '@bitrix24/b24icons-vue/outline/HighTemperatureIcon'
-import RefreshIcon from '@bitrix24/b24icons-vue/outline/RefreshIcon'
-import SunIcon from '@bitrix24/b24icons-vue/outline/SunIcon'
-const weatherIcon = (key: string) => key === 'i-lucide-sun' ? SunIcon : CloudIcon
+const weatherIcon = (key: string) => key === 'i-lucide-sun' ? 'i-bx24-outline-sun' : 'i-bx24-outline-cloud'
 const props = defineProps<{
   invocation: WeatherUIToolInvocation
 }>()
@@ -18,9 +13,9 @@ const color = computed(() => {
 
 const icon = computed(() => {
   return ({
-    'input-available': CloudIcon,
-    'output-error': AlertIcon
-  })[props.invocation.state as string] || RefreshIcon
+    'input-available': 'i-bx24-outline-cloud',
+    'output-error': 'i-bx24-outline-alert'
+  })[props.invocation.state as string] || 'i-bx24-outline-refresh'
 })
 
 const message = computed(() => {
@@ -51,8 +46,8 @@ const message = computed(() => {
 
       <div class="flex items-center justify-between mb-4">
         <div class="flex items-center gap-2">
-          <component
-            :is="weatherIcon(invocation.output.condition.icon)"
+          <B24Icon
+            :name="weatherIcon(invocation.output.condition.icon)"
             class="size-6 text-white"
           />
           <div class="text-sm font-medium">
@@ -62,11 +57,11 @@ const message = computed(() => {
 
         <div class="flex gap-3 text-xs">
           <div class="flex items-center gap-1">
-            <component :is="HighTemperatureIcon" class="size-3 text-white/70" />
+            <B24Icon name="i-bx24-outline-high-temperature" class="size-3 text-white/70" />
             <span>{{ invocation.output.humidity }}%</span>
           </div>
           <div class="flex items-center gap-1">
-            <component :is="CloudIcon" class="size-3 text-white/70" />
+            <B24Icon name="i-bx24-outline-cloud" class="size-3 text-white/70" />
             <span>{{ invocation.output.windSpeed }} км/ч</span>
           </div>
         </div>
@@ -82,8 +77,8 @@ const message = computed(() => {
             {{ forecast.day }}
           </div>
 
-          <component
-            :is="weatherIcon(forecast.condition.icon)"
+          <B24Icon
+            :name="weatherIcon(forecast.condition.icon)"
             class="size-5 text-white"
           />
           <div class="text-xs font-medium">
@@ -106,8 +101,8 @@ const message = computed(() => {
 
     <div v-else class="flex items-center justify-center h-44">
       <div class="text-center">
-        <component
-          :is="icon"
+        <B24Icon
+          :name="icon"
           class="size-8 mx-auto mb-2"
           :class="[invocation.state === 'input-streaming' && 'animate-spin']"
         />

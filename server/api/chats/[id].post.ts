@@ -1,5 +1,4 @@
-import { createError, defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
-import type { UIMessage } from 'ai'
+import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, isStepCount, smoothStream, streamText, toUIMessageStream } from 'ai'
 import { getChatDatabase, schema } from '~~/server/utils/chat-database'
 import { and, eq } from 'drizzle-orm'
@@ -17,38 +16,44 @@ export default defineEventHandler(async (event) => {
 
   const id = getRouterParam(event, 'id', { decode: true })!
 
-  const { model, messages, webSearch, reasoning } = await readValidatedBody(event, z.object({
+  // Previously deployed clients send the entire transcript. Accept their last user turn within the same byte limit.
+  const payload = z.preprocess((input) => {
+    if (!input || typeof input !== 'object' || !('messages' in input) || !Array.isArray(input.messages)) return input
+    const trigger = 'trigger' in input ? input.trigger : 'submit-message'
+    return { ...input, trigger, message: trigger === 'submit-message' ? input.messages.at(-1) : undefined }
+  }, z.object({
     model: z.string(),
-    messages: z.array(z.custom<UIMessage>()).min(1).max(256),
+    message: userMessageSchema.optional(),
+    trigger: z.enum(['submit-message', 'regenerate-message']),
     webSearch: z.boolean().default(true),
     reasoning: z.boolean().default(true)
   }))
+  const { model, message, trigger, webSearch, reasoning } = await readChatPayload(event, payload)
 
   const provider = getChatModel(event, model)
   const chat = await db.query.chats.findFirst({
     where: () => and(
       eq(schema.chats.id, id),
       eq(schema.chats.userId, session.user?.id || session.id)
-    ),
-    with: {
-      messages: true
-    }
+    )
   })
   if (!chat) {
     throw createError({ status: 404, statusText: 'Chat not found' })
   }
 
   if (!chat.title) {
-    const first = await userMessageSchema.parseAsync(messages[0])
-    const title = first.parts.flatMap(part => part.type === 'text' ? [part.text] : []).join(' ').trim().slice(0, 60) || 'Вложение'
+    const first = await db.query.messages.findFirst({
+      where: and(eq(schema.messages.chatId, id), eq(schema.messages.role, 'user')),
+      orderBy: (message, { asc }) => [asc(message.createdAt), asc(message.id)]
+    })
+    const initial = userMessageSchema.safeParse({ role: 'user', parts: first?.parts })
+    const title = (initial.success ? initial.data.parts : []).flatMap(part => part.type === 'text' ? [part.text] : []).join(' ').trim().slice(0, 60) || 'Вложение'
     await db.update(schema.chats).set({ title }).where(eq(schema.chats.id, id))
   }
 
-  const lastMessage = messages[messages.length - 1]
-  if (lastMessage?.role === 'user') {
-    const { id: messageId, parts } = await userMessageSchema.parseAsync(lastMessage).catch(() => {
-      throw createError({ status: 400, statusText: 'Invalid message' })
-    })
+  if (trigger === 'submit-message' && !message) throw createError({ status: 400, message: 'Не указано сообщение.' })
+  if (trigger === 'submit-message' && message) {
+    const { id: messageId, parts } = message
 
     const [saved] = await db.insert(schema.messages).values({
       id: messageId,

@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import AlertIcon from '@bitrix24/b24icons-vue/outline/AlertIcon'
-import GraphsDiagramIcon from '@bitrix24/b24icons-vue/outline/GraphsDiagramIcon'
-import RefreshIcon from '@bitrix24/b24icons-vue/outline/RefreshIcon'
-import TrendUpIcon from '@bitrix24/b24icons-vue/outline/TrendUpIcon'
 const props = defineProps<{
   invocation: ChartUIToolInvocation
 }>()
@@ -15,9 +11,9 @@ const color = computed(() => {
 
 const icon = computed(() => {
   return ({
-    'input-available': TrendUpIcon,
-    'output-error': AlertIcon
-  })[props.invocation.state as string] || RefreshIcon
+    'input-available': 'i-bx24-outline-trend-up',
+    'output-error': 'i-bx24-outline-alert'
+  })[props.invocation.state as string] || 'i-bx24-outline-refresh'
 })
 
 const message = computed(() => {
@@ -34,10 +30,10 @@ const type = computed(() => {
 })
 
 const typeIcon = computed(() => ({
-  line: TrendUpIcon,
-  area: GraphsDiagramIcon,
-  bar: GraphsDiagramIcon,
-  donut: GraphsDiagramIcon
+  line: 'i-bx24-outline-trend-up',
+  area: 'i-bx24-outline-graphs-diagram',
+  bar: 'i-bx24-outline-graphs-diagram',
+  donut: 'i-bx24-outline-graphs-diagram'
 })[type.value])
 
 const categories = computed(() => props.invocation.output?.series.map(serie => ({
@@ -64,7 +60,7 @@ const data = computed(() => {
 <template>
   <div v-if="invocation.state === 'output-available'" class="my-5">
     <div v-if="invocation.output.title" class="flex items-center gap-2 mb-2">
-      <component :is="typeIcon" class="size-5 text-primary shrink-0" />
+      <B24Icon :name="typeIcon" class="size-5 text-primary shrink-0" />
       <div class="min-w-0">
         <h3 class="text-lg font-semibold truncate">
           {{ invocation.output.title }}
@@ -95,8 +91,8 @@ const data = computed(() => {
   <div v-else class="rounded-xl px-5 py-4 my-5" :class="color">
     <div class="flex items-center justify-center h-44">
       <div class="text-center">
-        <component
-          :is="icon"
+        <B24Icon
+          :name="icon"
           class="size-8 mx-auto mb-2"
           :class="[invocation.state === 'input-streaming' && 'animate-spin']"
         />

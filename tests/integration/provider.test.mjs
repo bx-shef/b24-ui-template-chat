@@ -6,6 +6,8 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { pathToFileURL } from 'node:url'
+import { createClient } from '@libsql/client'
 import { setTimeout as delay } from 'node:timers/promises'
 
 async function listen(server) {
@@ -32,7 +34,7 @@ function browserSession(origin) {
       cookies.set(cookie.slice(0, separator), cookie.slice(separator + 1))
     }
     const text = await response.text()
-    assert.equal(response.status, status, method + ' ' + path + ': ' + text.slice(0, 180))
+    assert.ok([status].flat().includes(response.status), method + ' ' + path + ': ' + text.slice(0, 180))
     if (path === '/') csrf = text.match(/name="csrf-token" content="([^"]+)"/)?.[1]
     return response.headers.get('content-type')?.includes('application/json') ? JSON.parse(text) : text
   }
@@ -76,7 +78,8 @@ test('Nitro streams the selected server model, persists private attachments and 
         NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port), CHAT_DATA_DIR: dir,
         CHAT_PROVIDER: 'compatible', CHAT_BASE_URL: 'http://127.0.0.1:' + providerPort + '/v1',
         CHAT_API_KEY: 'local-fixture-key', CHAT_OPERATOR_TOKEN: 'local-operator',
-        CHAT_MODEL: 'first', CHAT_MODELS: 'second,first'
+        CHAT_MODEL: 'first', CHAT_MODELS: 'second,first',
+        CHAT_UPLOAD_TOTAL_BYTES: '300', CHAT_UPLOAD_OWNER_BYTES: '160'
       }
     })
     let output = ''
@@ -108,7 +111,7 @@ test('Nitro streams the selected server model, persists private attachments and 
     { type: 'file', url: file.url, mediaType: 'text/plain', filename: 'заказ.txt' }
   ] }
   await owner('/api/chats', { method: 'POST', body: { id, message } })
-  const run = { method: 'POST', token: 'local-operator', body: { messages: [message], model: 'second' } }
+  const run = { method: 'POST', token: 'local-operator', body: { message, trigger: 'submit-message', model: 'second' } }
   await owner(route, { ...run, token: 'incorrect', status: 401 })
   await owner(route, { ...run, body: { ...run.body, model: 'outside-allowlist' }, status: 400 })
   assert.equal(requests.length, 0)
@@ -132,6 +135,34 @@ test('Nitro streams the selected server model, persists private attachments and 
   await reader(route + '/title', { method: 'PATCH', body: { title: 'Изменение' }, status: 404 })
   await owner(route + '/visibility', { method: 'PATCH', body: { visibility: 'private' } })
   await reader(file.url, { status: 404 })
+  // Load an existing long conversation without making hundreds of generation requests.
+  const sqlite = createClient({ url: pathToFileURL(join(dir, 'chat.sqlite')).href })
+  try {
+    await sqlite.batch(Array.from({ length: 258 }, (_, i) => ({
+      sql: 'INSERT INTO messages (id, chat_id, role, parts, created_at) VALUES (?, ?, ?, ?, ?)',
+      args: [crypto.randomUUID(), id, i % 2 ? 'assistant' : 'user', JSON.stringify([{ type: 'text', text: 'Сообщение ' + i }]), Math.floor(Date.now() / 1000)]
+    })), 'write')
+  } finally {
+    sqlite.close()
+  }
+  const followup = { id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text: 'Продолжаем длинную переписку' }] }
+  await owner(route, { ...run, body: { ...run.body, message: followup } })
+  assert.match(JSON.stringify(requests.at(-1).body.messages), /Сообщение 257/)
+  assert.equal((await owner(route)).messages.length, 262)
+  // Two simultaneous uploads compete for the same remaining capacity.
+  function upload(session, size, status = [200, 413]) {
+    const data = new FormData()
+    data.append('files', new File(['x'.repeat(size)], 'quota.txt', { type: 'text/plain' }))
+    return session('/api/upload/' + crypto.randomUUID(), { method: 'PUT', body: data, status })
+  }
+  const parallel = await Promise.all([upload(owner, 120), upload(owner, 120)])
+  assert.equal(parallel.filter(result => result.pathname).length, 1)
+  const otherOwner = await upload(reader, 150)
+  assert.ok(otherOwner.pathname)
+  const third = browserSession(origin)
+  await third('/')
+  await upload(third, 50, 413)
+  await owner(route, { ...run, body: { ...run.body, padding: 'x'.repeat(1024 * 1024) }, status: 413 })
   await stop()
   await start()
   assert.equal((await owner(route)).messages[1].id, answer.id)

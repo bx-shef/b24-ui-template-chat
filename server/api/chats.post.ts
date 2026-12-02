@@ -1,11 +1,11 @@
-import { createError, defineEventHandler, readValidatedBody } from 'nuxt/server'
+import { createError, defineEventHandler } from 'nuxt/server'
 import { getChatDatabase, schema } from '~~/server/utils/chat-database'
 import { z } from 'zod'
 
 export default defineEventHandler(async (event) => {
   const db = await getChatDatabase()
   const session = await getUserSession(event)
-  const { id, message } = await readValidatedBody(event, z.object({
+  const { id, message } = await readChatPayload(event, z.object({
     id: z.string(),
     message: userMessageSchema
   }))

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import EditMIcon from '@bitrix24/b24icons-vue/outline/EditMIcon'
-import TrashcanIcon from '@bitrix24/b24icons-vue/outline/TrashcanIcon'
 import type { DropdownMenuItem } from '@bxshefby/b24ui-nuxt/components/DropdownMenu.vue'
 
 const props = defineProps<{
@@ -25,13 +23,13 @@ async function rename() {
 const items = computed<DropdownMenuItem[][]>(() => [[
   {
     label: 'Переименовать',
-    icon: EditMIcon,
+    icon: 'i-bx24-outline-edit-m',
     onSelect: rename
   }
 ], [
   {
     label: 'Удалить',
-    icon: TrashcanIcon,
+    icon: 'i-bx24-outline-trashcan',
     color: 'danger' as const,
     onSelect: () => deleteChat(props.chatId)
   }

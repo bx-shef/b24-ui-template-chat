@@ -1,11 +1,4 @@
 <script setup lang="ts">
-import AppsIcon from '@bitrix24/b24icons-vue/outline/AppsIcon'
-import DesignIcon from '@bitrix24/b24icons-vue/outline/DesignIcon'
-import DeveloperResourcesIcon from '@bitrix24/b24icons-vue/outline/DeveloperResourcesIcon'
-import IdeaLampIcon from '@bitrix24/b24icons-vue/outline/IdeaLampIcon'
-import LayersIcon from '@bitrix24/b24icons-vue/outline/LayersIcon'
-import SunIcon from '@bitrix24/b24icons-vue/outline/SunIcon'
-import TrendUpIcon from '@bitrix24/b24icons-vue/outline/TrendUpIcon'
 const input = ref('')
 const loading = ref(false)
 const chatId = crypto.randomUUID()
@@ -78,31 +71,31 @@ async function onSubmit() {
 const quickChats = [
   {
     label: 'Для чего нужен Bitrix24 UI?',
-    icon: LayersIcon
+    icon: 'i-bx24-outline-layers'
   },
   {
     label: 'Помоги создать composable для Vue',
-    icon: DeveloperResourcesIcon
+    icon: 'i-bx24-outline-developer-resources'
   },
   {
     label: 'Расскажи про UnJS',
-    icon: AppsIcon
+    icon: 'i-bx24-outline-apps'
   },
   {
     label: 'Для чего нужен VueUse?',
-    icon: IdeaLampIcon
+    icon: 'i-bx24-outline-idea-lamp'
   },
   {
     label: 'Как использовать Tailwind CSS?',
-    icon: DesignIcon
+    icon: 'i-bx24-outline-design'
   },
   {
     label: 'Какая погода в Бордо?',
-    icon: SunIcon
+    icon: 'i-bx24-outline-sun'
   },
   {
     label: 'Построй диаграмму продаж',
-    icon: TrendUpIcon
+    icon: 'i-bx24-outline-trend-up'
   }
 ]
 </script>

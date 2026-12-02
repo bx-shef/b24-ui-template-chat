@@ -1,9 +1,4 @@
 <script setup lang="ts">
-import AlertIcon from '@bitrix24/b24icons-vue/outline/AlertIcon'
-import CheckMIcon from '@bitrix24/b24icons-vue/outline/CheckMIcon'
-import CrossMIcon from '@bitrix24/b24icons-vue/outline/CrossMIcon'
-import InfoCircleIcon from '@bitrix24/b24icons-vue/outline/InfoCircleIcon'
-import MicrophoneOnIcon from '@bitrix24/b24icons-vue/outline/MicrophoneOnIcon'
 defineProps<{
   disabled?: boolean
 }>()
@@ -58,14 +53,14 @@ function fail(cause: Error) {
   toast.add({
     title: 'Не удалось распознать речь',
     description: cause.message,
-    icon: AlertIcon,
+    icon: 'i-bx24-outline-alert',
     color: 'danger'
   })
 }
 
 async function record() {
   if (!supported.value || !loggedIn.value) {
-    toast.add({ description: tooltip.value, icon: InfoCircleIcon, color: 'default' })
+    toast.add({ description: tooltip.value, icon: 'i-bx24-outline-info-circle', color: 'default' })
     return
   }
 
@@ -113,14 +108,14 @@ onBeforeUnmount(() => {
 
       <B24Button
         v-if="recording"
-        :icon="CrossMIcon"
+        icon="i-bx24-outline-cross-m"
         color="air-tertiary-no-accent"
         size="sm"
         aria-label="Отменить диктовку"
         @click="cancel()"
       />
       <B24Button
-        :icon="CheckMIcon"
+        icon="i-bx24-outline-check-m"
         color="air-tertiary-no-accent"
         size="sm"
         :loading="finalizing"
@@ -135,7 +130,7 @@ onBeforeUnmount(() => {
       :content="{ side: 'top' }"
     >
       <B24Button
-        :icon="MicrophoneOnIcon"
+        icon="i-bx24-outline-microphone-on"
         color="air-tertiary-no-accent"
         size="sm"
         :disabled="disabled"

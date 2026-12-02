@@ -1,4 +1,3 @@
-import AlertIcon from '@bitrix24/b24icons-vue/outline/AlertIcon'
 import type { Ref } from 'vue'
 import type { ChatPromptQueueItem } from '@bxshefby/b24ui-nuxt/components/ChatPrompt.vue'
 
@@ -80,7 +79,7 @@ export function useFileUploadWithStatus(chatId: string, queue?: Ref<ChatPromptQu
         toast.add({
           title: 'Не удалось загрузить файл',
           description: errorMessage,
-          icon: AlertIcon,
+          icon: 'i-bx24-outline-alert',
           color: 'danger'
         })
         updateFile(fileWithStatus.id, { status: 'error', error: errorMessage })

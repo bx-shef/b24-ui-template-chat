@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import AlertIcon from '@bitrix24/b24icons-vue/outline/AlertIcon'
 import { useChat } from '@ai-sdk/vue'
 import { DefaultChatTransport } from 'ai'
 import type { UIMessage } from 'ai'
@@ -51,6 +50,10 @@ const { messages, status, error, sendMessage, regenerate, stop } = useChat({
   transport: new DefaultChatTransport({
     api: `/api/chats/${data.value?.id}`,
     headers: () => ({ [headerName]: csrf, ...operatorHeaders() }),
+    prepareSendMessagesRequest({ body, messages, trigger }) {
+      const last = messages.at(-1)
+      return { body: { ...body, trigger, message: trigger === 'submit-message' ? last : undefined } }
+    },
     body: () => ({
       model: model.value,
       webSearch: !!selected.value?.webSearch && webSearch.value,
@@ -79,7 +82,7 @@ const { messages, status, error, sendMessage, regenerate, stop } = useChat({
 
     toast.add({
       description: message,
-      icon: AlertIcon,
+      icon: 'i-bx24-outline-alert',
       color: 'danger',
       duration: 0
     })
@@ -144,7 +147,7 @@ async function saveEdit(message: UIMessage, text: string) {
       body: { messageId: message.id, type: 'edit' }
     })
   } catch {
-    toast.add({ description: 'Не удалось сохранить сообщение.', icon: AlertIcon, color: 'danger' })
+    toast.add({ description: 'Не удалось сохранить сообщение.', icon: 'i-bx24-outline-alert', color: 'danger' })
     return
   }
 
@@ -161,7 +164,7 @@ async function regenerateMessage(message: UIMessage) {
       body: { messageId: message.id, type: 'regenerate' }
     })
   } catch {
-    toast.add({ description: 'Не удалось повторить генерацию.', icon: AlertIcon, color: 'danger' })
+    toast.add({ description: 'Не удалось повторить генерацию.', icon: 'i-bx24-outline-alert', color: 'danger' })
     return
   }
 
@@ -196,7 +199,7 @@ async function vote(message: UIMessage, isUpvoted: boolean) {
     votes.value = snapshot
     toast.add({
       description: 'Не удалось сохранить оценку',
-      icon: AlertIcon,
+      icon: 'i-bx24-outline-alert',
       color: 'danger'
     })
   }

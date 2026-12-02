@@ -1,6 +1,3 @@
-<script setup lang="ts">
-import CirclePlusIcon from '@bitrix24/b24icons-vue/outline/CirclePlusIcon'
-</script>
 
 <template>
   <B24DashboardNavbar
@@ -18,7 +15,7 @@ import CirclePlusIcon from '@bitrix24/b24icons-vue/outline/CirclePlusIcon'
 
       <B24Button
         color="air-tertiary-no-accent"
-        :icon="CirclePlusIcon"
+        icon="i-bx24-outline-circle-plus"
         to="/"
         class="lg:hidden"
         aria-label="Новый чат"

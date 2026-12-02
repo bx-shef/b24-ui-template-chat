@@ -1,10 +1,4 @@
 <script setup lang="ts">
-import CirclePlusIcon from '@bitrix24/b24icons-vue/outline/CirclePlusIcon'
-import DeveloperResourcesIcon from '@bitrix24/b24icons-vue/outline/DeveloperResourcesIcon'
-import EditMIcon from '@bitrix24/b24icons-vue/outline/EditMIcon'
-import MoreMIcon from '@bitrix24/b24icons-vue/outline/MoreMIcon'
-import SearchIcon from '@bitrix24/b24icons-vue/outline/SearchIcon'
-import TrashcanIcon from '@bitrix24/b24icons-vue/outline/TrashcanIcon'
 import type { DropdownMenuItem } from '@bxshefby/b24ui-nuxt/components/DropdownMenu.vue'
 
 const { provider } = useModels()
@@ -57,13 +51,13 @@ function getChatActions(item: { id: string, label: string }): DropdownMenuItem[]
   return [[
     {
       label: 'Переименовать',
-      icon: EditMIcon,
+      icon: 'i-bx24-outline-edit-m',
       onSelect: () => renameChat(item.id, item.label === 'Без названия' ? '' : item.label)
     }
   ], [
     {
       label: 'Удалить',
-      icon: TrashcanIcon,
+      icon: 'i-bx24-outline-trashcan',
       color: 'danger' as const,
       onSelect: () => deleteChat(item.id)
     }
@@ -106,10 +100,10 @@ defineShortcuts({
             label: 'Новый чат',
             to: '/',
             kbds: ['meta', 'o'],
-            icon: CirclePlusIcon
+            icon: 'i-bx24-outline-circle-plus'
           }, {
             label: 'Поиск',
-            icon: SearchIcon,
+            icon: 'i-bx24-outline-search',
             kbds: ['meta', 'k'],
             onSelect: () => {
               searchOpen = true
@@ -148,7 +142,7 @@ defineShortcuts({
             >
               <B24Button
                 as="div"
-                :icon="MoreMIcon"
+                icon="i-bx24-outline-more-m"
                 color="air-tertiary-no-accent"
                 size="sm"
                 class="rounded-[5px] hover:bg-accented/50 focus-visible:bg-accented/50 data-[state=open]:bg-accented/50"
@@ -167,7 +161,7 @@ defineShortcuts({
         <B24Button
           v-else-if="provider?.github"
           :label="collapsed ? '' : 'Войти через GitHub'"
-          :icon="DeveloperResourcesIcon"
+          icon="i-bx24-outline-developer-resources"
           color="air-tertiary-no-accent"
           class="w-full"
           @click="openInPopup('/auth/github')"
@@ -183,7 +177,7 @@ defineShortcuts({
         items: [{
           label: 'Новый чат',
           to: '/',
-          icon: CirclePlusIcon,
+          icon: 'i-bx24-outline-circle-plus',
           kbds: ['meta', 'o']
         }]
       }, ...groups]"

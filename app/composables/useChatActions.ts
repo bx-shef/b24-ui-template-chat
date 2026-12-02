@@ -1,5 +1,3 @@
-import AlertIcon from '@bitrix24/b24icons-vue/outline/AlertIcon'
-import TrashcanIcon from '@bitrix24/b24icons-vue/outline/TrashcanIcon'
 import { LazyModalConfirm, LazyModalRename } from '#components'
 
 interface ChatListItem {
@@ -53,7 +51,7 @@ export function useChatActions() {
     } catch {
       toast.add({
         description: 'Не удалось переименовать чат',
-        icon: AlertIcon,
+        icon: 'i-bx24-outline-alert',
         color: 'danger'
       })
 
@@ -76,7 +74,7 @@ export function useChatActions() {
       toast.add({
         title: 'Чат удалён',
         description: 'Переписка удалена.',
-        icon: TrashcanIcon
+        icon: 'i-bx24-outline-trashcan'
       })
 
       const chatsCache = useNuxtData<ChatListItem[]>('chats')
@@ -92,7 +90,7 @@ export function useChatActions() {
     } catch {
       toast.add({
         description: 'Не удалось удалить чат',
-        icon: AlertIcon,
+        icon: 'i-bx24-outline-alert',
         color: 'danger'
       })
 
