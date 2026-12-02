@@ -11,19 +11,22 @@
     "build": "nuxt build",
     "typecheck": "nuxt typecheck",
     "preview": "nuxt preview",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "nuxt": "4.7.0",
+    "@ai-sdk/vue": "4.0.179",
     "@bxshefby/b24ui-nuxt": "2.16.1",
-    "vue": "3.5.46",
+    "ai": "7.0.179",
+    "nuxt": "4.7.0",
     "tailwindcss": "4.3.5",
-    "ai": "7.0.179"
+    "vue": "3.5.46"
   },
   "devDependencies": {
-    "typescript": "6.0.3",
-    "vue-tsc": "3.3.11",
     "@nuxt/eslint-config": "1.17.0",
-    "eslint": "10.15.0"
+    "@types/node": "24.19.4",
+    "eslint": "10.15.0",
+    "typescript": "6.0.3",
+    "vue-tsc": "3.3.11"
   }
 }

@@ -1,4 +1,5 @@
 export default defineNuxtConfig({
+  runtimeConfig: { gatewayKey: '', operatorToken: '', gatewayModel: 'openai/gpt-4.1-mini' },
   modules: ['@bxshefby/b24ui-nuxt'],
   app: {
     head: {
@@ -7,14 +8,12 @@ export default defineNuxtConfig({
       meta: [
         {
           name: 'description',
-          content:
-            'Разберите задержку посылки, перенос доставки или повреждение заказа по готовым сценариям контакт-центра.'
+          content: 'Введите обращение в свободной форме, уточните детали и подготовьте ответ клиенту.'
         },
         { property: 'og:title', content: 'Помощник оператора доставки · Стол сервиса' },
         {
           property: 'og:description',
-          content:
-            'Разберите задержку посылки, перенос доставки или повреждение заказа по готовым сценариям контакт-центра.'
+          content: 'Введите обращение в свободной форме, уточните детали и подготовьте ответ клиенту.'
         },
         { property: 'og:type', content: 'website' },
         { property: 'og:locale', content: 'ru_RU' },
@@ -29,7 +28,7 @@ export default defineNuxtConfig({
         {
           type: 'application/ld+json',
           textContent:
-            '{"@context": "https://schema.org", "@type": "WebSite", "name": "Помощник оператора доставки · Стол сервиса", "url": "https://chat.templates.bx-shef.by/", "description": "Разберите задержку посылки, перенос доставки или повреждение заказа по готовым сценариям контакт-центра.", "inLanguage": "ru"}'
+            '{"@context": "https://schema.org", "@type": "WebSite", "name": "Помощник оператора доставки · Стол сервиса", "url": "https://chat.templates.bx-shef.by/", "description": "Введите обращение в свободной форме, уточните детали и подготовьте ответ клиенту.", "inLanguage": "ru"}'
         }
       ]
     }
