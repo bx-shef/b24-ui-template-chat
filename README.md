@@ -1,4 +1,19 @@
-# Чат на Битрикс24 UI
+# Chat · Битрикс24 UI
+
+[![Chat — готовый шаблон приложения](screenshots/readme-cover.webp)](https://chat.templates.bx-shef.by/)
+
+![Nuxt](https://img.shields.io/badge/Nuxt-TypeScript-4B3CD0) ![Node.js](https://img.shields.io/badge/Node.js-24-4B3CD0) [![MIT](https://img.shields.io/badge/license-MIT-4B3CD0)](LICENSE)
+
+[Открыть демо](https://chat.templates.bx-shef.by/) · [Мобильный экран](screenshots/mobile.png) · [Архитектура, MCP, Skills и промпт для адаптации](AGENTS.md) · [Исходный шаблон](https://github.com/nuxt-ui-templates/chat/tree/5ea0394a891e1f467e0664b2373187ae432a2a32)
+
+```sh
+git clone https://github.com/bx-shef/b24-ui-template-chat.git
+cd b24-ui-template-chat
+npm ci
+npm run dev
+```
+
+[Переменные сервера](.env.example). Передайте секреты через окружение процесса или Docker при запуске. 
 
 Приложение Nuxt для диалога с ИИ. В основе — страницы, боковая панель, поле сообщения и потоковый диалог из шаблона Chat Nuxt UI. Интерфейс переведён на русский язык и использует компоненты B24. [Открыть чат](https://chat.templates.bx-shef.by/) · [Исходная ревизия Nuxt UI](https://github.com/nuxt-ui-templates/chat/tree/5ea0394a891e1f467e0664b2373187ae432a2a32)
 
