@@ -3,6 +3,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      live_provider:
+        description: Проверить ответы настоящей модели, используя токены провайдера
+        type: boolean
+        required: false
+        default: false
 permissions:
   contents: read
 jobs:
@@ -37,3 +44,37 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           curl -fsSL --retry 25 --retry-all-errors --retry-delay 1 http://127.0.0.1:4173/ -o /dev/null || { cat "$RUNNER_TEMP/template.log"; exit 1; }
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tests/browser.cjs
+
+  live-provider:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.live_provider
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Проверить модель через собранный сервер
+        env:
+          CHAT_PROVIDER: ${{ vars.CHAT_SMOKE_PROVIDER }}
+          CHAT_MODEL: ${{ vars.CHAT_SMOKE_MODEL }}
+          CHAT_BASE_URL: ${{ vars.CHAT_SMOKE_BASE_URL }}
+          CHAT_API_KEY: ${{ secrets.CHAT_SMOKE_API_KEY }}
+        run: |
+          set -euo pipefail
+          : "${CHAT_PROVIDER:?Укажите CHAT_SMOKE_PROVIDER}" "${CHAT_MODEL:?Укажите CHAT_SMOKE_MODEL}" "${CHAT_API_KEY:?Настройте CHAT_SMOKE_API_KEY}"
+          export CHAT_DATA_DIR="$RUNNER_TEMP/chat-live"
+          export CHAT_OPERATOR_TOKEN="$(node -p 'crypto.randomUUID()')"
+          export CHAT_SMOKE_OPERATOR_TOKEN="$CHAT_OPERATOR_TOKEN"
+          export CHAT_SMOKE_URL=http://127.0.0.1:4173
+          HOST=127.0.0.1 PORT=4173 node .output/server/index.mjs >"$RUNNER_TEMP/chat-live.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --retry 20 --retry-all-errors --retry-delay 1 "$CHAT_SMOKE_URL/" -o /dev/null
+          node tests/live-provider.cjs
