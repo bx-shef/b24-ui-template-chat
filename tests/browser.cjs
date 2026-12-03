@@ -12,6 +12,9 @@ async function verify(browser, width, colorScheme) {
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
     async function visit(path) {
       const response = await page.goto(base + path)
       assert.equal(response.status(), 200, path)

@@ -18,6 +18,10 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Проверить установленные версии и рекомендации безопасности
+        run: |
+          npm ls @bxshefby/b24ui-nuxt @bxshefby/icons-json tar zod ws minimatch --all
+          npm audit --audit-level=low
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test --if-present
