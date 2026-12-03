@@ -69,6 +69,10 @@ jobs:
         run: |
           set -euo pipefail
           : "${CHAT_PROVIDER:?Укажите CHAT_SMOKE_PROVIDER}" "${CHAT_MODEL:?Укажите CHAT_SMOKE_MODEL}" "${CHAT_API_KEY:?Настройте CHAT_SMOKE_API_KEY}"
+          if [[ "$CHAT_PROVIDER" == gateway ]]; then
+            export AI_GATEWAY_API_KEY="$CHAT_API_KEY"
+            unset CHAT_API_KEY
+          fi
           export CHAT_DATA_DIR="$RUNNER_TEMP/chat-live"
           export CHAT_OPERATOR_TOKEN="$(node -p 'crypto.randomUUID()')"
           export CHAT_SMOKE_OPERATOR_TOKEN="$CHAT_OPERATOR_TOKEN"

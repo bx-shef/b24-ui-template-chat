@@ -35,6 +35,8 @@ async function main() {
   const settings = await (await request('/api/model')).json()
   console.log(origin, JSON.stringify({ configured: settings.configured, models: settings.models?.map(model => model.value) }))
   assert.ok(settings.configured, 'Сервер сообщает configured:false. Генерация не запускалась.')
+  const model = process.env.CHAT_MODEL || settings.models[0]?.value
+  assert.ok(settings.models.some(item => item.value === model), 'Выбранная модель отсутствует в настройках сервера.')
   assert.ok(token, 'Требуется CHAT_SMOKE_OPERATOR_TOKEN. Генерация не запускалась.')
   const html = await (await request('/')).text()
   csrf = html.match(/name="csrf-token" content="([^"]+)"/)?.[1]
@@ -49,7 +51,7 @@ async function main() {
   const path = '/api/chats/' + encodeURIComponent(chat.id)
   async function verifyTurn(payload, expected) {
     const stream = await request(path, 'POST', {
-      model: settings.models[0].value, webSearch: false, reasoning: false, ...payload
+      model, webSearch: false, reasoning: false, ...payload
     })
     assert.match(stream.headers.get('content-type') || '', /text\/event-stream/)
     const { createInterface } = require('node:readline')
