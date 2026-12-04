@@ -61,10 +61,14 @@ export function requireChatOperator(event: ChatEvent) {
     throw createError({ status: 401, message: 'Введите код доступа к серверной модели.' })
 }
 
-export function getChatModel(event: ChatEvent, requested: string) {
-  const { provider, key, base, models, configured } = chatProviderSettings()
+export function assertChatProviderAccess(event: ChatEvent) {
+  const { configured } = chatProviderSettings()
   if (!configured) throw createError({ status: 503, message: 'Серверная модель ещё не настроена.' })
   requireChatOperator(event)
+}
+
+export function getChatModel(requested: string) {
+  const { provider, key, base, models } = chatProviderSettings()
   if (!models.includes(requested)) throw createError({ status: 400, message: 'Модель недоступна.' })
   const options = { baseURL: base, apiKey: key }
   const client = createOpenAI(options)

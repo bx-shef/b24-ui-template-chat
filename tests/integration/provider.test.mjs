@@ -47,6 +47,12 @@ test('Nitro streams the selected server model, persists private attachments and 
     for await (const chunk of req) chunks.push(chunk)
     const body = JSON.parse(Buffer.concat(chunks))
     requests.push({ url: req.url, auth: req.headers.authorization, body })
+    if (!body.stream) {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ id: 'title', object: 'chat.completion', created: 1, model: body.model,
+        choices: [{ index: 0, message: { role: 'assistant', content: 'Заказ на стол' }, finish_reason: 'stop' }] }))
+      return
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream' })
     const chunk = { id: 'fixture', object: 'chat.completion.chunk', created: 1, model: body.model }
     for (const [text, finish] of [['Поток ', null], ['доставлен', null], ['', 'stop']]) {
@@ -112,18 +118,20 @@ test('Nitro streams the selected server model, persists private attachments and 
   ] }
   await owner('/api/chats', { method: 'POST', body: { id, message } })
   const run = { method: 'POST', token: 'local-operator', body: { message, trigger: 'submit-message', model: 'second' } }
-  await owner(route, { ...run, token: 'incorrect', status: 401 })
+  await reader(route, { method: 'POST', body: {}, status: 404 })
+  await owner(route, { ...run, token: 'incorrect', body: {}, status: 401 })
   await owner(route, { ...run, body: { ...run.body, model: 'outside-allowlist' }, status: 400 })
   assert.equal(requests.length, 0)
   const stream = await owner(route, run)
   assert.match(stream, /text-delta/)
   assert.match(stream, /доставлен/)
-  assert.equal(requests.length, 1)
+  assert.equal(requests.length, 2)
   assert.equal(requests[0].body.model, 'second')
   assert.equal(requests[0].auth, 'Bearer local-fixture-key')
   assert.equal(requests[0].url, '/v1/chat/completions')
-  assert.match(JSON.stringify(requests[0].body.messages), /Заказ А-001/)
+  assert.match(JSON.stringify(requests[1].body.messages), /Заказ А-001/)
   const chat = await owner(route)
+  assert.equal(chat.title, 'Заказ на стол')
   const answer = chat.messages[1]
   assert.equal(answer.parts.find(part => part.type === 'text').text, 'Поток доставлен')
   await owner(route + '/votes', { method: 'POST', body: { messageId: answer.id, isUpvoted: true } })

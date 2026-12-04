@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
-import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, isStepCount, smoothStream, streamText, toUIMessageStream } from 'ai'
+import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateText, isStepCount, smoothStream, streamText, toUIMessageStream } from 'ai'
 import { getChatDatabase, schema } from '~~/server/utils/chat-database'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
@@ -16,6 +16,18 @@ export default defineEventHandler(async (event) => {
 
   const id = getRouterParam(event, 'id', { decode: true })!
 
+  const chat = await db.query.chats.findFirst({
+    where: () => and(
+      eq(schema.chats.id, id),
+      eq(schema.chats.userId, session.user?.id || session.id)
+    )
+  })
+  if (!chat) {
+    throw createError({ status: 404, statusText: 'Chat not found' })
+  }
+
+  assertChatProviderAccess(event)
+
   // Previously deployed clients send the entire transcript. Accept their last user turn within the same byte limit.
   const payload = z.preprocess((input) => {
     if (!input || typeof input !== 'object' || !('messages' in input) || !Array.isArray(input.messages)) return input
@@ -30,16 +42,8 @@ export default defineEventHandler(async (event) => {
   }))
   const { model, message, trigger, webSearch, reasoning } = await readChatPayload(event, payload)
 
-  const provider = getChatModel(event, model)
-  const chat = await db.query.chats.findFirst({
-    where: () => and(
-      eq(schema.chats.id, id),
-      eq(schema.chats.userId, session.user?.id || session.id)
-    )
-  })
-  if (!chat) {
-    throw createError({ status: 404, statusText: 'Chat not found' })
-  }
+  const provider = getChatModel(model)
+  if (trigger === 'submit-message' && !message) throw createError({ status: 400, message: 'Не указано сообщение.' })
 
   if (!chat.title) {
     const first = await db.query.messages.findFirst({
@@ -47,11 +51,19 @@ export default defineEventHandler(async (event) => {
       orderBy: (message, { asc }) => [asc(message.createdAt), asc(message.id)]
     })
     const initial = userMessageSchema.safeParse({ role: 'user', parts: first?.parts })
-    const title = (initial.success ? initial.data.parts : []).flatMap(part => part.type === 'text' ? [part.text] : []).join(' ').trim().slice(0, 60) || 'Вложение'
-    await db.update(schema.chats).set({ title }).where(eq(schema.chats.id, id))
+    const prompt = (initial.success ? initial.data.parts : []).flatMap(part => part.type === 'text' ? [part.text] : []).join(' ').trim().slice(0, 4096)
+    const result = prompt && await generateText({
+      model: provider.model,
+      instructions: 'Дай заголовок до 30 символов на языке пользователя. Ответь только заголовком без кавычек.',
+      prompt,
+      maxOutputTokens: 64,
+      abortSignal: AbortSignal.timeout(8000),
+      maxRetries: 0
+    }).catch(() => null)
+    const title = ((result && result.text.trim()) || prompt || 'Вложение').slice(0, 30)
+    await db.update(schema.chats).set({ title }).where(and(eq(schema.chats.id, id), eq(schema.chats.title, '')))
   }
 
-  if (trigger === 'submit-message' && !message) throw createError({ status: 400, message: 'Не указано сообщение.' })
   if (trigger === 'submit-message' && message) {
     const { id: messageId, parts } = message
 
