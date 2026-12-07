@@ -52,7 +52,7 @@ function copy() {
       <B24Button
         size="sm"
         :color="copied ? 'air-primary' : 'air-tertiary-no-accent'"
-        :icon="copied ? 'i-bx24-outline-file-with-check' : 'i-bx24-outline-copy'"
+        :icon="copied ? 'i-bx24-outline-multichoice-on' : 'i-bx24-outline-copy'"
         aria-label="Скопировать ответ"
         @click="copy"
       />
@@ -82,7 +82,7 @@ function copy() {
       <B24Button
         size="sm"
         color="air-tertiary-no-accent"
-        icon="i-bx24-outline-refresh"
+        icon="i-bx24-outline-resume"
         aria-label="Повторить ответ"
         @click="emit('regenerate', message)"
       />
@@ -100,7 +100,7 @@ function copy() {
       <B24Button
         size="sm"
         color="air-tertiary-no-accent"
-        icon="i-bx24-outline-edit-m"
+        icon="i-bx24-outline-edit-l"
         aria-label="Редактировать сообщение"
         @click="emit('edit', message)"
       />

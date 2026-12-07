@@ -1,5 +1,18 @@
 <script setup lang="ts">
-const weatherIcon = (key: string) => key === 'i-lucide-sun' ? 'i-bx24-outline-sun' : 'i-bx24-outline-cloud'
+// Older saved replies contain Lucide identifiers for sun and cloud.
+function weatherIcon(icon: string) {
+  switch (icon) {
+    case 'i-lucide-sun': return 'i-bx24-outline-sun'
+    case 'i-lucide-cloud': return 'i-bx24-outline-cloud'
+    case 'i-bx24-outline-sun':
+    case 'i-bx24-outline-cloud':
+    case 'i-lucide-cloud-sun':
+    case 'i-lucide-cloud-rain':
+    case 'i-lucide-cloud-fog': return icon
+    default: return ''
+  }
+}
+
 const props = defineProps<{
   invocation: WeatherUIToolInvocation
 }>()
@@ -13,9 +26,9 @@ const color = computed(() => {
 
 const icon = computed(() => {
   return ({
-    'input-available': 'i-bx24-outline-cloud',
-    'output-error': 'i-bx24-outline-alert'
-  })[props.invocation.state as string] || 'i-bx24-outline-refresh'
+    'input-available': 'i-lucide-cloud-sun',
+    'output-error': 'i-bx24-outline-alert-accent'
+  })[props.invocation.state as string] || 'i-bx24-animated-loader-wait'
 })
 
 const message = computed(() => {
@@ -57,11 +70,11 @@ const message = computed(() => {
 
         <div class="flex gap-3 text-xs">
           <div class="flex items-center gap-1">
-            <B24Icon name="i-bx24-outline-high-temperature" class="size-3 text-white/70" />
+            <B24Icon name="i-lucide-droplets" class="size-3 text-white/70" />
             <span>{{ invocation.output.humidity }}%</span>
           </div>
           <div class="flex items-center gap-1">
-            <B24Icon name="i-bx24-outline-cloud" class="size-3 text-white/70" />
+            <B24Icon name="i-lucide-wind" class="size-3 text-white/70" />
             <span>{{ invocation.output.windSpeed }} км/ч</span>
           </div>
         </div>

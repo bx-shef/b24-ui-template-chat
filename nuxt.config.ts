@@ -4,6 +4,16 @@ const description = 'Чат на Nuxt и компонентах Bitrix24 UI. З�
 export default defineNuxtConfig({
   modules: ['@bxshefby/b24ui-nuxt', '@comark/vue', 'nuxt-auth-utils', 'nuxt-csurf'],
   csurf: { methodsToProtect: ['POST', 'PUT', 'PATCH', 'DELETE'] },
+  icon: {
+    fallbackToApi: false,
+    clientBundle: {
+      icons: [
+        'lucide:cloud-fog', 'lucide:cloud-rain', 'lucide:cloud-sun', 'lucide:droplets', 'lucide:wind',
+        'lucide:file-spreadsheet', 'logos:unjs', 'logos:vueuse', 'logos:tailwindcss-icon',
+        'simple-icons:anthropic', 'simple-icons:openai'
+      ]
+    }
+  },
   css: ['~/main.css'],
   experimental: { viewTransition: true },
   app: {
