@@ -14,10 +14,10 @@ export const FILE_UPLOAD_CONFIG = {
 } as const
 
 export function getFileIcon(mimeType: string, fileName?: string): string {
-  if (mimeType.startsWith('image/')) return 'i-lucide-image'
-  if (mimeType === 'application/pdf') return 'i-lucide-file-text'
+  if (mimeType.startsWith('image/')) return 'i-bx24-outline-image'
+  if (mimeType === 'application/pdf') return 'i-bx24-outline-file'
   if (mimeType === 'text/csv' || fileName?.endsWith('.csv')) return 'i-lucide-file-spreadsheet'
-  return 'i-lucide-file'
+  return 'i-bx24-outline-file'
 }
 
 export function removeRandomSuffix(filename: string): string {

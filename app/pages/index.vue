@@ -71,23 +71,23 @@ async function onSubmit() {
 const quickChats = [
   {
     label: 'Для чего нужен Bitrix24 UI?',
-    icon: 'i-bx24-outline-layers'
+    icon: 'i-bx24-file-type-nuxt'
   },
   {
     label: 'Помоги создать composable для Vue',
-    icon: 'i-bx24-outline-developer-resources'
+    icon: 'i-bx24-file-type-vue'
   },
   {
     label: 'Расскажи про UnJS',
-    icon: 'i-bx24-outline-apps'
+    icon: 'i-logos-unjs'
   },
   {
     label: 'Для чего нужен VueUse?',
-    icon: 'i-bx24-outline-idea-lamp'
+    icon: 'i-logos-vueuse'
   },
   {
     label: 'Как использовать Tailwind CSS?',
-    icon: 'i-bx24-outline-design'
+    icon: 'i-logos-tailwindcss-icon'
   },
   {
     label: 'Какая погода в Бордо?',
