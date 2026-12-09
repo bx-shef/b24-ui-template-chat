@@ -64,9 +64,11 @@ export function consumeChatQuota(event: ChatEvent, sessionId?: string, now = Dat
   if (hits.size > 10_000) for (const key of hits.keys()) if (!recent(key, DAY, now).length) hits.delete(key)
 }
 
-export function assertPromptFits(text: string) {
+/** Посетителю открытого демо вложения не принимаются: их содержимое уходит в модель мимо лимита длины вопроса. */
+export function assertPromptFits(parts: { type: string, text?: string }[]) {
   const { promptChars } = chatLimits()
-  if (text.length > promptChars) throw createError({ status: 413, message: 'Вопрос длиннее ' + promptChars + ' символов — сократите его.' })
+  if (parts.some(part => part.type !== 'text')) throw createError({ status: 400, message: 'В открытом демо вложения не принимаются — отправьте текстовый вопрос.' })
+  if (parts.reduce((total, part) => total + (part.text?.length ?? 0), 0) > promptChars) throw createError({ status: 413, message: 'Вопрос длиннее ' + promptChars + ' символов — сократите его.' })
 }
 
 export function assertChatLength(count: number) {

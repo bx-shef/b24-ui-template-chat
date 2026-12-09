@@ -120,6 +120,11 @@ test('open demo answers without a code, and limits requests, lengths and provide
   assert.match(long.response.json().message, /сократите/)
   assert.equal(calls, callsBefore)
 
+  // Вложение посетителю не принимается: его текст ушёл бы в модель мимо лимита длины.
+  const attachment = { id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text: 'Прочитай' }, { type: 'file', mediaType: 'text/plain', url: '/api/files/' + crypto.randomUUID() }] }
+  await first('/api/chats', { method: 'POST', body: { id: crypto.randomUUID(), message: attachment }, status: 400 })
+  assert.equal(calls, callsBefore)
+
   // Лимит посетителя: три ответа в час, четвёртый — 429 с понятным текстом и без обращения к модели.
   await ask(first, 'Второй', { id, create: false })
   await ask(first, 'Третий', { id, create: false, status: [200, 409] })

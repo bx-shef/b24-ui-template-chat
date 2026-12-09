@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
     message: userMessageSchema
   }))
 
-  if (chatPublicAccess()) assertPromptFits(message.parts.flatMap(part => part.type === 'text' ? [part.text] : []).join(''))
+  if (chatPublicAccess()) assertPromptFits(message.parts)
 
   return db.transaction(async tx => {
     const [chat] = await tx.insert(schema.chats).values({

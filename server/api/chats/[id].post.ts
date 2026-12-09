@@ -47,7 +47,7 @@ export default defineEventHandler(async (event) => {
 
   // Посетитель открытого демо: длина вопроса и разговора, затем число запросов на посетителя и на стенд.
   if (access === 'visitor') {
-    if (message) assertPromptFits(message.parts.flatMap(part => part.type === 'text' ? [part.text] : []).join(''))
+    if (message) assertPromptFits(message.parts)
     const [{ total } = { total: 0 }] = await db.select({ total: count() }).from(schema.messages).where(eq(schema.messages.chatId, id))
     assertChatLength(total)
     consumeChatQuota(event, session.id)
