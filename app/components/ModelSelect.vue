@@ -1,13 +1,21 @@
 <script setup lang="ts">
 const { model, models, provider, token, accessOpen } = useModels()
+const modelItems = computed(() => models.value.map(item => {
+  const prefix = item.value.split('/')[0]
+  const icon = prefix === 'anthropic' ? 'i-simple-icons:anthropic'
+    : prefix === 'google' ? 'i-bx24-common-service-google'
+    : prefix === 'openai' ? 'i-simple-icons:openai' : undefined
+  return { ...item, icon }
+}))
 </script>
 
 <template>
   <B24SelectMenu
     v-if="models.length"
     v-model="model"
-    :items="models"
+    :items="modelItems"
     size="sm"
+    :icon="modelItems.find(item => item.value === model)?.icon"
     value-key="value"
     aria-label="Модель"
   />

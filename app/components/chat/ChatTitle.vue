@@ -51,6 +51,7 @@ const items = computed<DropdownMenuItem[][]>(() => [[
       color="air-tertiary-no-accent"
       :use-dropdown="true"
       :label="displayTitle"
+      trailing-icon="i-bx24-outline-chevron-down-l"
       :class="['group min-w-0 max-w-3xs data-[state=open]:bg-elevated', { 'text-muted': !title }]"
       :b24ui="{
         trailingIcon: 'text-dimmed shrink-0 group-data-[state=open]:rotate-180 transition-transform duration-200'

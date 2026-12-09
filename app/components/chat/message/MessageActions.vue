@@ -82,7 +82,7 @@ function copy() {
       <B24Button
         size="sm"
         color="air-tertiary-no-accent"
-        icon="i-bx24-outline-refresh"
+        icon="i-bx24-outline-resume"
         aria-label="Повторить ответ"
         @click="emit('regenerate', message)"
       />

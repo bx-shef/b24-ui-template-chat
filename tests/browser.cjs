@@ -11,6 +11,10 @@ async function verify(browser, width, colorScheme) {
   try {
     const page = await context.newPage()
     const errors = []
+    await page.route(/^https:\/\/(?:api\.iconify\.design|api\.simplesvg\.com|api\.unisvg\.com)\//, route => {
+      errors.push('Внешняя загрузка иконки: ' + route.request().url())
+      return route.abort()
+    })
     page.on('pageerror', error => errors.push(error.message))
     page.on('console', message => {
       if (message.type() === 'error') errors.push(message.text())
@@ -24,6 +28,22 @@ async function verify(browser, width, colorScheme) {
       })
     }
     await visit('/')
+    if (width === 390 && colorScheme === 'light') {
+      const collections = {
+        lucide: ['cloud-sun', 'cloud-rain', 'cloud-fog', 'droplets', 'wind'],
+        bx24: ['outline-cloud', 'outline-sun', 'outline-graphs-area', 'outline-graphs-pie'],
+        logos: ['unjs', 'vueuse', 'tailwindcss-icon'],
+        'simple-icons': ['anthropic', 'openai']
+      }
+      for (const [prefix, names] of Object.entries(collections)) {
+        const response = await page.request.get(base + '/api/_nuxt_icon/' + prefix + '.json?icons=' + names.join(','))
+        assert.equal(response.status(), 200)
+        const collection = await response.json()
+        const bodies = names.map(name => collection.icons[name]?.body)
+        assert.ok(bodies.every(Boolean), prefix)
+        assert.equal(new Set(bodies).size, names.length, prefix)
+      }
+    }
     assert.equal(await page.locator('html').getAttribute('lang'), 'ru')
     assert.ok(await page.title())
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
