@@ -108,14 +108,14 @@ onBeforeUnmount(() => {
 
       <B24Button
         v-if="recording"
-        icon="i-bx24-outline-cross-m"
+        icon="i-bx24-outline-cross-l"
         color="air-tertiary-no-accent"
         size="sm"
         aria-label="Отменить диктовку"
         @click="cancel()"
       />
       <B24Button
-        icon="i-bx24-outline-check-m"
+        icon="i-bx24-outline-check-l"
         color="air-tertiary-no-accent"
         size="sm"
         :loading="finalizing"

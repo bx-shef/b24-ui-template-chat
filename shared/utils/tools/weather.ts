@@ -5,12 +5,12 @@ import { z } from 'zod'
 export type WeatherUIToolInvocation = UIToolInvocation<typeof weatherTool>
 
 const getWeatherData = (k: string) => ({
-  'sunny': { text: 'Sunny', icon: 'i-lucide-sun' },
+  'sunny': { text: 'Sunny', icon: 'i-bx24-outline-sun' },
   'partly-cloudy': { text: 'Partly Cloudy', icon: 'i-lucide-cloud-sun' },
-  'cloudy': { text: 'Cloudy', icon: 'i-lucide-cloud' },
+  'cloudy': { text: 'Cloudy', icon: 'i-bx24-outline-cloud' },
   'rainy': { text: 'Rainy', icon: 'i-lucide-cloud-rain' },
   'foggy': { text: 'Foggy', icon: 'i-lucide-cloud-fog' }
-}[k] || { text: 'Sunny', icon: 'i-lucide-sun' })
+}[k] || { text: 'Sunny', icon: 'i-bx24-outline-sun' })
 
 export const weatherTool = tool({
   description: 'Get weather info with 5-day forecast',

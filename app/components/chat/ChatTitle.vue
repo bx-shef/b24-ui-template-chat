@@ -23,7 +23,7 @@ async function rename() {
 const items = computed<DropdownMenuItem[][]>(() => [[
   {
     label: 'Переименовать',
-    icon: 'i-bx24-outline-edit-m',
+    icon: 'i-bx24-outline-edit-l',
     onSelect: rename
   }
 ], [
