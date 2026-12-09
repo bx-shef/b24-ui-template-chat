@@ -44,13 +44,17 @@ const { data: votes } = await useLazyFetch(`/api/chats/${route.params.id}/votes`
 
 const input = ref('')
 
-const { messages, status, error, sendMessage, regenerate, stop } = useChat({
+// Последний вид запроса: отказ сервера до сохранения нового вопроса нужно отличать от сбоя повтора
+let lastTrigger = ''
+
+const { messages, status, error, sendMessage, regenerate, stop, clearError } = useChat({
   id: data.value?.id,
   messages: data.value?.messages,
   transport: new DefaultChatTransport({
     api: `/api/chats/${data.value?.id}`,
     headers: () => ({ [headerName]: csrf, ...operatorHeaders() }),
     prepareSendMessagesRequest({ body, messages, trigger }) {
+      lastTrigger = trigger
       const last = messages.at(-1)
       return { body: { ...body, trigger, message: trigger === 'submit-message' ? last : undefined } }
     },
@@ -72,9 +76,12 @@ const { messages, status, error, sendMessage, regenerate, stop } = useChat({
   },
   onError(error) {
     let message = error.message
+    // Тело отказа сервера (лимит, длина, доступ) — JSON с полем message: запрос отклонён до сохранения вопроса
+    let rejected = false
     if (typeof message === 'string' && message[0] === '{') {
       try {
         message = JSON.parse(message).message || message
+        rejected = true
       } catch {
         // keep original message on malformed JSON
       }
@@ -86,6 +93,15 @@ const { messages, status, error, sendMessage, regenerate, stop } = useChat({
       color: 'danger',
       duration: 0
     })
+
+    // Отклонённый вопрос на сервере не сохранён: «Повторить» ответило бы на прежний вопрос, а поле ввода заблокировано.
+    // Возвращаем текст в поле и снимаем ошибку, чтобы вопрос можно было поправить или отправить позже.
+    const last = messages.value.at(-1) as UIMessage | undefined
+    if (rejected && lastTrigger === 'submit-message' && last?.role === 'user') {
+      input.value = last.parts.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n')
+      messages.value = messages.value.slice(0, -1)
+      clearError()
+    }
   }
 })
 

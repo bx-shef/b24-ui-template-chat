@@ -4,9 +4,11 @@ import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 
 export default defineEventHandler(async (event) => {
-  requireChatOperator(event)
+  const access = requireChatVisitor(event)
   const db = await getChatDatabase()
   const session = await getUserSession(event)
+  // Ответ стирается ради повторного запроса к модели: при исчерпанном лимите не стираем его впустую.
+  if (access === 'visitor') peekChatQuota(event, session.id)
 
   const id = getRouterParam(event, 'id', { decode: true })!
 

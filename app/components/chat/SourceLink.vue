@@ -16,5 +16,9 @@ defineProps<{
     size="xs"
     color="air-tertiary-no-accent"
     class="rounded-full align-middle"
-  />
+  >
+    <template #trailing>
+      <B24Icon name="i-bx24-outline-go-to-l" class="size-4 shrink-0 text-dimmed" aria-hidden="true" />
+    </template>
+  </B24Button>
 </template>

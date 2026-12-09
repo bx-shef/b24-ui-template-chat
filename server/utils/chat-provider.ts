@@ -5,6 +5,7 @@ import { google } from '@ai-sdk/google'
 import { createDeepSeek } from '@ai-sdk/deepseek'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createError, type EventHandler } from 'nuxt/server'
+import { chatPublicAccess } from './chat-limits'
 
 type ChatEvent = Parameters<EventHandler>[0]
 
@@ -12,7 +13,7 @@ export function chatProviderSettings() {
   const provider = process.env.CHAT_PROVIDER || 'openai'
   const defaults: Record<string, { key?: string, base?: string, models: string[] }> = {
     openai: { key: process.env.OPENAI_API_KEY, base: 'https://api.openai.com/v1', models: ['gpt-4.1-mini'] },
-    deepseek: { key: process.env.DEEPSEEK_API_KEY, base: 'https://api.deepseek.com/v1', models: ['deepseek-chat'] },
+    deepseek: { key: process.env.DEEPSEEK_API_KEY, base: 'https://api.deepseek.com/v1', models: ['deepseek-flash'] },
     compatible: { models: [] },
     gateway: {
       key: process.env.AI_GATEWAY_API_KEY,
@@ -27,7 +28,9 @@ export function chatProviderSettings() {
   const allowed = [process.env.CHAT_MODEL, ...(process.env.CHAT_MODELS || '').split(',')]
     .map(value => value?.trim()).filter((value): value is string => !!value)
   const models = allowed.length ? [...new Set(allowed)] : settings?.models ?? []
-  return { provider, key, base, token, models, configured: Boolean(settings && key && base && token && models.length) }
+  // Без кода оператора модель доступна только в открытом демо-режиме (CHAT_PUBLIC_ACCESS=1), где работают лимиты.
+  const open = chatPublicAccess()
+  return { provider, key, base, token, open, models, configured: Boolean(settings && key && base && (token || open) && models.length) }
 }
 
 function modelFeatures(provider: string, model: string) {
@@ -41,10 +44,11 @@ function modelFeatures(provider: string, model: string) {
 }
 
 export function publicProviderSettings() {
-  const { provider, configured, models, token } = chatProviderSettings()
+  const { provider, configured, models, token, open } = chatProviderSettings()
   return {
     configured,
-    requiresToken: true,
+    requiresToken: !open,
+    publicAccess: open,
     github: Boolean(process.env.NUXT_OAUTH_GITHUB_CLIENT_ID && process.env.NUXT_OAUTH_GITHUB_CLIENT_SECRET),
     dictation: Boolean(process.env.AI_GATEWAY_API_KEY && token),
     models: models.map(value => {
@@ -54,17 +58,30 @@ export function publicProviderSettings() {
   }
 }
 
-export function requireChatOperator(event: ChatEvent) {
+function hasOperatorCode(event: ChatEvent) {
   const { token } = chatProviderSettings()
   const hash = (value: string) => createHash('sha256').update(value).digest()
-  if (!token || !timingSafeEqual(hash('Bearer ' + token), hash(event.req.headers.get('authorization') || '')))
-    throw createError({ status: 401, message: 'Введите код доступа к серверной модели.' })
+  return Boolean(token) && timingSafeEqual(hash('Bearer ' + token), hash(event.req.headers.get('authorization') || ''))
 }
 
+export function requireChatOperator(event: ChatEvent) {
+  if (!hasOperatorCode(event)) throw createError({ status: 401, message: 'Введите код доступа к серверной модели.' })
+}
+
+/** Действия над собственным чатом, которые сами не обращаются к модели: код нужен, только если демо не открыто. */
+export function requireChatVisitor(event: ChatEvent) {
+  if (hasOperatorCode(event)) return 'operator' as const
+  if (!chatPublicAccess()) return requireChatOperator(event)
+  return 'visitor' as const
+}
+
+/** Ответ модели. Оператор с кодом идёт без лимитов, посетитель открытого демо — в пределах лимитов. */
 export function assertChatProviderAccess(event: ChatEvent) {
   const { configured } = chatProviderSettings()
   if (!configured) throw createError({ status: 503, message: 'Серверная модель ещё не настроена.' })
-  requireChatOperator(event)
+  if (hasOperatorCode(event)) return 'operator' as const
+  if (!chatPublicAccess()) return requireChatOperator(event)
+  return 'visitor' as const
 }
 
 export function getChatModel(requested: string) {

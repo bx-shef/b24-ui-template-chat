@@ -94,7 +94,6 @@ const data = computed(() => {
         <B24Icon
           :name="icon"
           class="size-8 mx-auto mb-2"
-          :class="[invocation.state === 'input-streaming' && 'animate-spin']"
         />
         <div class="text-sm">
           {{ message }}

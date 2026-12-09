@@ -55,8 +55,10 @@ async function createChat(prompt: string) {
     refreshNuxtData('chats')
     await navigateTo(`/chat/${chat?.id}`)
     clearFiles()
-  } catch {
-    toast.add({ description: 'Не удалось создать чат. Попробуйте ещё раз.', color: 'danger' })
+  } catch (error) {
+    // Текст отказа сервера (длина, вложения) полезнее общей фразы: повтор того же запроса не поможет
+    const reason = (error as { data?: { message?: string } }).data?.message
+    toast.add({ description: reason || 'Не удалось создать чат. Попробуйте ещё раз.', color: 'danger' })
   } finally {
     loading.value = false
   }
@@ -71,7 +73,7 @@ async function onSubmit() {
 const quickChats = [
   {
     label: 'Для чего нужен Bitrix24 UI?',
-    icon: 'i-bx24-outline-layers'
+    icon: 'i-bx24-file-type-nuxt'
   },
   {
     label: 'Помоги создать composable для Vue',
