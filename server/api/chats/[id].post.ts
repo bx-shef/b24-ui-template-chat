@@ -106,11 +106,23 @@ export default defineEventHandler(async (event) => {
     : ''
 
   const errorMessage = describeModelError
+  const timeout = AbortSignal.timeout(chatLimits().modelTimeoutMs)
+  let finished = false
   const stream = createUIMessageStream({
     onError: errorMessage,
     execute: async ({ writer }) => {
+      // Тайм-аут SDK завершает поток частью abort без текста ошибки: сообщаем о нём сами, до остановки потока.
+      const onTimeout = () => {
+        if (finished) return
+        try {
+          writer.write({ type: 'error', errorText: describeModelError(timeout.reason) })
+        } catch {
+          // поток уже закрыт
+        }
+      }
+      timeout.addEventListener('abort', onTimeout, { once: true })
       const result = streamText({
-        abortSignal: AbortSignal.any([event.req.signal, AbortSignal.timeout(120_000)]),
+        abortSignal: AbortSignal.any([event.req.signal, timeout]),
         model: provider.model,
         maxOutputTokens: chatLimits().outputTokens,
         instructions: `You are a knowledgeable and helpful AI assistant. ${session.user?.username ? `The user's name is ${session.user.username}.` : ''} Your goal is to provide clear, accurate, and well-structured responses.
@@ -160,6 +172,7 @@ ${webSearchInstructions}**RESPONSE QUALITY:**
       }))
     },
     onEnd: async ({ messages }) => {
+      finished = true
       if (!messages.length) return
       await db.insert(schema.messages).values(messages.map(message => ({
         id: message.id,

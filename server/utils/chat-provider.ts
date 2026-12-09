@@ -68,9 +68,11 @@ export function requireChatOperator(event: ChatEvent) {
   if (!hasOperatorCode(event)) throw createError({ status: 401, message: 'Введите код доступа к серверной модели.' })
 }
 
-/** Действия над собственным чатом, которые не обращаются к модели: код нужен, только если демо не открыто. */
+/** Действия над собственным чатом, которые сами не обращаются к модели: код нужен, только если демо не открыто. */
 export function requireChatVisitor(event: ChatEvent) {
-  if (!chatPublicAccess()) requireChatOperator(event)
+  if (hasOperatorCode(event)) return 'operator' as const
+  if (!chatPublicAccess()) return requireChatOperator(event)
+  return 'visitor' as const
 }
 
 /** Ответ модели. Оператор с кодом идёт без лимитов, посетитель открытого демо — в пределах лимитов. */
