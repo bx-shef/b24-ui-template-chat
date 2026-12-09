@@ -1,7 +1,7 @@
 import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateText, isStepCount, smoothStream, streamText, toUIMessageStream } from 'ai'
 import { getChatDatabase, schema } from '~~/server/utils/chat-database'
-import { and, eq } from 'drizzle-orm'
+import { and, count, eq } from 'drizzle-orm'
 import { z } from 'zod'
 defineRouteMeta({
   openAPI: {
@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ status: 404, statusText: 'Chat not found' })
   }
 
-  assertChatProviderAccess(event)
+  const access = assertChatProviderAccess(event)
 
   // Previously deployed clients send the entire transcript. Accept their last user turn within the same byte limit.
   const payload = z.preprocess((input) => {
@@ -44,6 +44,14 @@ export default defineEventHandler(async (event) => {
 
   const provider = getChatModel(model)
   if (trigger === 'submit-message' && !message) throw createError({ status: 400, message: 'Не указано сообщение.' })
+
+  // Посетитель открытого демо: длина вопроса и разговора, затем число запросов на посетителя и на стенд.
+  if (access === 'visitor') {
+    if (message) assertPromptFits(message.parts)
+    const [{ total } = { total: 0 }] = await db.select({ total: count() }).from(schema.messages).where(eq(schema.messages.chatId, id))
+    assertChatLength(total)
+    consumeChatQuota(event, session.id)
+  }
 
   if (!chat.title) {
     const first = await db.query.messages.findFirst({
@@ -97,14 +105,26 @@ export default defineEventHandler(async (event) => {
 `
     : ''
 
-  const errorMessage = () => 'Не удалось получить ответ модели. Повторите запрос или проверьте подключение к провайдеру.'
+  const errorMessage = describeModelError
+  const timeout = AbortSignal.timeout(chatLimits().modelTimeoutMs)
+  let finished = false
   const stream = createUIMessageStream({
     onError: errorMessage,
     execute: async ({ writer }) => {
+      // Тайм-аут SDK завершает поток частью abort без текста ошибки: сообщаем о нём сами, до остановки потока.
+      const onTimeout = () => {
+        if (finished) return
+        try {
+          writer.write({ type: 'error', errorText: describeModelError(timeout.reason) })
+        } catch {
+          // поток уже закрыт
+        }
+      }
+      timeout.addEventListener('abort', onTimeout, { once: true })
       const result = streamText({
-        abortSignal: AbortSignal.any([event.req.signal, AbortSignal.timeout(120_000)]),
+        abortSignal: AbortSignal.any([event.req.signal, timeout]),
         model: provider.model,
-        maxOutputTokens: 1200,
+        maxOutputTokens: chatLimits().outputTokens,
         instructions: `You are a knowledgeable and helpful AI assistant. ${session.user?.username ? `The user's name is ${session.user.username}.` : ''} Your goal is to provide clear, accurate, and well-structured responses.
 
 **FORMATTING RULES (CRITICAL):**
@@ -152,6 +172,7 @@ ${webSearchInstructions}**RESPONSE QUALITY:**
       }))
     },
     onEnd: async ({ messages }) => {
+      finished = true
       if (!messages.length) return
       await db.insert(schema.messages).values(messages.map(message => ({
         id: message.id,

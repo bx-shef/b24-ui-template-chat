@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+
+async function listen(server) {
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return server.address().port
+}
+
+function browserSession(origin, forwarded) {
+  const cookies = new Map()
+  let csrf
+  return async function request(path, { method = 'GET', token, body, status = 200 } = {}) {
+    const headers = { cookie: [...cookies].map(pair => pair.join('=')).join('; ') }
+    if (forwarded) headers['x-forwarded-for'] = forwarded
+    if (csrf) headers['csrf-token'] = csrf
+    if (token) headers.authorization = 'Bearer ' + token
+    if (body) {
+      headers['content-type'] = 'application/json'
+      body = JSON.stringify(body)
+    }
+    const response = await fetch(origin + path, { method, headers, body })
+    for (const item of response.headers.getSetCookie()) {
+      const cookie = item.slice(0, item.indexOf(';'))
+      const separator = cookie.indexOf('=')
+      cookies.set(cookie.slice(0, separator), cookie.slice(separator + 1))
+    }
+    const text = await response.text()
+    assert.ok([status].flat().includes(response.status), method + ' ' + path + ': ' + response.status + ' ' + text.slice(0, 180))
+    if (path === '/') csrf = text.match(/name="csrf-token" content="([^"]+)"/)?.[1]
+    return { text, headers: response.headers, json: () => JSON.parse(text) }
+  }
+}
+
+test('open demo answers without a code, and limits requests, lengths and provider failures', { timeout: 60_000 }, async (t) => {
+  let mode = 'ok'
+  let calls = 0
+  const provider = createServer(async (req, res) => {
+    req.resume()
+    await once(req, 'end')
+    calls++
+    if (mode === 'balance') {
+      res.writeHead(402, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: { message: 'Insufficient Balance' } }))
+      return
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream' })
+    const chunk = { id: 'x', object: 'chat.completion.chunk', created: 1, model: 'm' }
+    for (const [text, finish] of [['Ответ ', null], ['модели', null], ['', 'stop']]) {
+      res.write('data: ' + JSON.stringify({ ...chunk, choices: [{ index: 0, delta: { content: text }, finish_reason: finish }] }) + '\n\n')
+    }
+    res.end('data: [DONE]\n\n')
+  })
+  const providerPort = await listen(provider)
+  t.after(() => provider.close())
+  const reserve = createServer()
+  const port = await listen(reserve)
+  await new Promise(resolve => reserve.close(resolve))
+  const origin = 'http://127.0.0.1:' + port
+  const dir = await mkdtemp(join(tmpdir(), 'b24-chat-public-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const app = spawn(process.execPath, ['.output/server/index.mjs'], {
+    stdio: 'pipe',
+    env: {
+      NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port), CHAT_DATA_DIR: dir,
+      CHAT_PROVIDER: 'compatible', CHAT_BASE_URL: 'http://127.0.0.1:' + providerPort + '/v1',
+      CHAT_API_KEY: 'sk-secret-provider-key', CHAT_MODEL: 'm', CHAT_PUBLIC_ACCESS: '1',
+      CHAT_LIMIT_VISITOR_PER_HOUR: '3', CHAT_LIMIT_STAND_PER_DAY: '6', CHAT_LIMIT_PROMPT_CHARS: '50', CHAT_LIMIT_CHAT_MESSAGES: '6'
+    }
+  })
+  let output = ''
+  for (const stream of [app.stdout, app.stderr]) stream.on('data', chunk => { output += chunk })
+  t.after(async () => {
+    if (app.exitCode === null) {
+      const exited = once(app, 'exit')
+      app.kill()
+      await exited
+    }
+  })
+  for (let attempt = 0; ; attempt++) {
+    if (app.exitCode !== null || attempt > 150) assert.fail('Nitro did not start. Run npm run build first. ' + output)
+    if (await fetch(origin + '/api/model').then(r => r.ok).catch(() => false)) break
+    await delay(100)
+  }
+
+  const settings = await (await fetch(origin + '/api/model')).json()
+  assert.equal(settings.configured, true)
+  assert.equal(settings.requiresToken, false)
+  assert.ok(!JSON.stringify(settings).includes('sk-secret'))
+
+  async function visitor(address) {
+    const session = browserSession(origin, address)
+    await session('/')
+    await session('/api/chats')
+    return session
+  }
+  async function ask(session, text, { status = 200, id = crypto.randomUUID(), create = true } = {}) {
+    const message = { id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text }] }
+    if (create) await session('/api/chats', { method: 'POST', body: { id, message } })
+    return { id, response: await session('/api/chats/' + id, { method: 'POST', body: { message, trigger: 'submit-message', model: 'm' }, status }) }
+  }
+
+  const first = await visitor('203.0.113.1')
+  const { id, response } = await ask(first, 'Вопрос без кода')
+  assert.match(response.text, /модели/)
+  const chat = (await first('/api/chats/' + id)).json()
+  assert.equal(chat.messages[1].parts.find(part => part.type === 'text').text, 'Ответ модели')
+
+  // Длина вопроса: и при создании чата, и при отправке.
+  await first('/api/chats', { method: 'POST', body: { id: crypto.randomUUID(), message: { role: 'user', parts: [{ type: 'text', text: 'я'.repeat(51) }] } }, status: 413 })
+  const callsBefore = calls
+  const long = await ask(first, 'я'.repeat(51), { id, create: false, status: 413 })
+  assert.match(long.response.json().message, /сократите/)
+  assert.equal(calls, callsBefore)
+
+  // Вложение посетителю не принимается: его текст ушёл бы в модель мимо лимита длины.
+  const attachment = { id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text: 'Прочитай' }, { type: 'file', mediaType: 'text/plain', url: '/api/files/' + crypto.randomUUID() }] }
+  await first('/api/chats', { method: 'POST', body: { id: crypto.randomUUID(), message: attachment }, status: 400 })
+  assert.equal(calls, callsBefore)
+
+  // Лимит посетителя: три ответа в час, четвёртый — 429 с понятным текстом и без обращения к модели.
+  await ask(first, 'Второй', { id, create: false })
+  await ask(first, 'Третий', { id, create: false, status: [200, 409] })
+  const denied = await ask(first, 'Четвёртый', { status: 429 })
+  assert.match(denied.response.json().message, /предел демо/)
+  assert.ok(Number(denied.response.headers.get('retry-after')) > 0)
+
+  // Другой посетитель не затронут.
+  const second = await visitor('203.0.113.2')
+  await ask(second, 'Новый посетитель')
+
+  // Сбой модели (нет средств): потоком приходит понятное сообщение, но не текст провайдера и не ключ.
+  mode = 'balance'
+  const failed = await ask(await visitor('203.0.113.3'), 'Вопрос при пустом балансе')
+  assert.match(failed.response.text, /Баланс ключа провайдера исчерпан/)
+  assert.ok(!failed.response.text.includes('sk-secret') && !failed.response.text.includes('Insufficient'))
+  mode = 'ok'
+
+  // Потолок стенда (6) общий для всех посетителей.
+  await ask(await visitor('203.0.113.4'), 'Шестой ответ за сутки')
+  const over = await ask(await visitor('203.0.113.5'), 'Седьмой', { status: 429 })
+  assert.match(over.response.json().message, /Дневной лимит/)
+  assert.ok(!output.includes('sk-secret-provider-key'), 'ключ не попадает в журнал сервера')
+})
