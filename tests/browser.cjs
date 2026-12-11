@@ -56,6 +56,7 @@ async function verify(browser, width, colorScheme) {
     assert.equal((await settings.json()).configured, false)
     await input.press('Enter')
     await page.getByText('Администратору нужно подключить ИИ-провайдера на сервере.').waitFor()
+    await page.getByRole('link', { name: 'Инструкция по подключению' }).waitFor()
     assert.equal(new URL(page.url()).pathname, '/')
     await page.keyboard.press('Escape')
     const history = await page.request.get(base + '/api/chats')
