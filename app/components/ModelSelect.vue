@@ -28,7 +28,14 @@ const modelItems = computed(() => models.value.map(item => {
       size="sm"
     />
     <template #body>
-      <p v-if="!provider?.configured">Администратору нужно подключить ИИ-провайдера на сервере.</p>
+      <div v-if="!provider?.configured" class="space-y-2">
+        <p>Администратору нужно подключить ИИ-провайдера на сервере.</p>
+        <B24Button
+          label="Инструкция по подключению"
+          to="https://github.com/bx-shef/b24-ui/blob/main/deploy/templates/README.md#deepseek-на-демо-порядок-настройки"
+          color="air-tertiary"
+        />
+      </div>
       <B24FormField v-else-if="provider.requiresToken" label="Код доступа">
         <B24Input v-model="token" type="password" autocomplete="off" @keydown.enter="accessOpen = false" />
       </B24FormField>
