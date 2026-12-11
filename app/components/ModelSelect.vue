@@ -32,7 +32,7 @@ const modelItems = computed(() => models.value.map(item => {
         <p>Администратору нужно подключить ИИ-провайдера на сервере.</p>
         <B24Button
           label="Инструкция по подключению"
-          to="https://github.com/bx-shef/b24-ui/blob/main/deploy/templates/README.md#подключение-deepseek-к-публичному-демо"
+          to="https://github.com/bx-shef/b24-ui/blob/main/deploy/templates/README.md#deepseek-на-демо-порядок-настройки"
           color="air-tertiary"
         />
       </div>
