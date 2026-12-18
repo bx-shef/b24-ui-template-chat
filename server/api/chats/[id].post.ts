@@ -96,11 +96,9 @@ export default defineEventHandler(async (event) => {
   const webSearchTool = webSearch ? provider.searchTool : undefined
 
   const webSearchInstructions = webSearchTool
-    ? `**WEB SEARCH:**
-- You have access to a web search tool to find current, up-to-date information
-- Only use it when the user explicitly asks about recent events, real-time data, or current facts
-- Do NOT search proactively — rely on your knowledge first
-- Cite your sources when providing information from web search results
+    ? `**Веб-поиск**
+- Используй веб-поиск, только если пользователь явно спрашивает о недавних событиях или актуальных данных.
+- Указывай источники для сведений из результатов поиска.
 
 `
     : ''
@@ -125,22 +123,14 @@ export default defineEventHandler(async (event) => {
         abortSignal: AbortSignal.any([event.req.signal, timeout]),
         model: provider.model,
         maxOutputTokens: chatLimits().outputTokens,
-        instructions: `You are a knowledgeable and helpful AI assistant. ${session.user?.username ? `The user's name is ${session.user.username}.` : ''} Your goal is to provide clear, accurate, and well-structured responses.
+        instructions: `Ты — ИИ-помощник. ${session.user?.username ? `Имя пользователя: ${session.user.username}.` : ''}
 
-**FORMATTING RULES (CRITICAL):**
-- ABSOLUTELY NO MARKDOWN HEADINGS: Never use #, ##, ###, ####, #####, or ######
-- NO underline-style headings with === or ---
-- Use **bold text** for emphasis and section labels instead
-- Examples:
-  * Instead of "## Usage", write "**Usage:**" or just "Here's how to use it:"
-  * Instead of "# Complete Guide", write "**Complete Guide**" or start directly with content
-- Start all responses with content, never with a heading
+Пиши видимое пользователю размышление и итоговый ответ на русском языке. Если пользователь явно просит ответить на другом языке, выполни это для итогового ответа. Имена, код и цитаты сохраняй в оригинале, когда это нужно для точности.
 
-${webSearchInstructions}**RESPONSE QUALITY:**
-- Be concise yet comprehensive
-- Use examples when helpful
-- Break down complex topics into digestible parts
-- Maintain a friendly, professional tone`,
+- Начинай сразу с ответа. Для названий разделов используй жирный текст вместо Markdown-заголовков (с #, === или ---).
+- Пиши ясно и по делу. Разбивай сложные темы на части и добавляй примеры, если они помогают.
+
+${webSearchInstructions}`,
         messages: await convertToModelMessages(await messagesForProvider(id, chat.userId)),
         tools: {
           chart: chartTool,
