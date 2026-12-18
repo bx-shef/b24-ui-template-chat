@@ -37,3 +37,18 @@ test('сохраняет русский текст и не прерывает о
   assert.equal(chunks[1].delta, 'Не удалось получить размышление на русском языке.')
   assert.equal(chunks[3].delta, 'Ответ модели')
 })
+
+test('ограничивает количество запросов перевода за один ответ', async () => {
+  let calls = 0
+  const input = ReadableStream.from(['a', 'b', 'c'].flatMap(id => [
+    { type: 'reasoning-start', id },
+    { type: 'reasoning-delta', id, delta: 'I should compare the options.' },
+    { type: 'reasoning-end', id }
+  ]))
+  const output = await Array.fromAsync(input.pipeThrough(russianReasoning(async () => {
+    calls++
+    return 'Нужно сравнить варианты.'
+  })))
+  assert.equal(calls, 2)
+  assert.equal(output.find(chunk => chunk.id === 'c' && chunk.type === 'reasoning-delta').delta, 'Не удалось получить размышление на русском языке.')
+})
