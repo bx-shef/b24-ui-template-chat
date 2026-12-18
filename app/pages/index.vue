@@ -92,7 +92,7 @@ const quickChats = [
     icon: 'i-logos-tailwindcss-icon'
   },
   {
-    label: 'Какая погода в Бордо?',
+    label: 'Какая погода в Минске?',
     icon: 'i-bx24-outline-sun'
   },
   {
