@@ -1,4 +1,5 @@
 import { createError, type EventHandler } from 'nuxt/server'
+import { createWriteQuota } from './writeQuota'
 
 type ChatEvent = Parameters<EventHandler>[0]
 
@@ -44,6 +45,13 @@ function visitorKeys(event: ChatEvent, sessionId?: string) {
 function tooMany(event: ChatEvent, message: string, wait: number) {
   event.res.headers.set('retry-after', String(Math.max(1, Math.ceil(wait / 1000))))
   return createError({ status: 429, message })
+}
+
+const takeChatCreation = createWriteQuota(40, 600)
+
+export function consumeChatCreationQuota(event: ChatEvent, sessionId: string | undefined) {
+  const wait = takeChatCreation(visitorKeys(event, sessionId))
+  if (wait) throw tooMany(event, 'Лимит создания диалогов исчерпан. Повторите позже.', wait * 1000)
 }
 
 function checkQuota(event: ChatEvent, sessionId: string | undefined, now: number) {
