@@ -1,6 +1,7 @@
 import { createError, defineEventHandler } from 'nuxt/server'
 import { getChatDatabase, schema } from '~~/server/utils/chat-database'
 import { z } from 'zod'
+import { consumeChatCreationQuota } from '../utils/chat-limits'
 
 export default defineEventHandler(async (event) => {
   const db = await getChatDatabase()
@@ -10,7 +11,10 @@ export default defineEventHandler(async (event) => {
     message: userMessageSchema
   }))
 
-  if (chatPublicAccess()) assertPromptFits(message.parts)
+  if (chatPublicAccess()) {
+    assertPromptFits(message.parts)
+    consumeChatCreationQuota(event, session.id)
+  }
 
   return db.transaction(async tx => {
     const [chat] = await tx.insert(schema.chats).values({

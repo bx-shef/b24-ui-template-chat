@@ -55,3 +55,5 @@ node .output/server/index.mjs
 ```
 
 [Chat Vue](https://chat-vue.templates.bx-shef.by/) · [Библиотека Битрикс24 UI](https://github.com/bx-shef/b24-ui) · [JS SDK](https://github.com/bx-shef/b24-js-sdk) · [Иконки](https://github.com/bx-shef/b24-icons)
+
+Создание диалогов в открытом демо ограничено 40 на посетителя и 600 на стенд за час. Лимит генерации отдельный. Счётчик действует на один серверный процесс и сбрасывается при перезапуске. При превышении API возвращает HTTP 429 с Retry-After.
