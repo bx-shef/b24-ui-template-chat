@@ -16,7 +16,7 @@ async function verify(browser, width, scheme) {
       return app && !app.config.globalProperties.$nuxt?.isHydrating
     })
     assert.ok(await page.locator('html').evaluate((element, theme) => element.classList.contains(theme), scheme))
-    await page.locator('[data-demo-logo] svg').waitFor()
+    await page.locator('[data-demo-logo] > *').waitFor()
     const select = page.getByLabel('Сценарий', { exact: true })
     const submit = page.getByRole('button', { name: 'Отправить пример', exact: true })
     const clear = page.getByRole('button', { name: 'Новая учебная беседа', exact: true })
