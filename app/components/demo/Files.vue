@@ -7,9 +7,9 @@ async function selectFiles(event: Event) {
   const input = event.target as HTMLInputElement
   const entries = Array.from(input.files ?? []).slice(0, Math.max(0, 5 - files.value.length))
   input.value = ''
-  for (const file of entries) {
-    const id = crypto.randomUUID()
-    files.value.push({ id, file, status: 'uploading' })
+  const pending: Attachment[] = entries.map(file => ({ id: crypto.randomUUID(), file, status: 'uploading' }))
+  files.value.push(...pending)
+  for (const { id, file } of pending) {
     let status: Attachment['status'] = 'idle'
     try {
       if (file.size > 2 * 1024 * 1024 || file.size === 0) throw new Error('Не удалось прочитать файл')

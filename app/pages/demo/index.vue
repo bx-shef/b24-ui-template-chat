@@ -208,13 +208,6 @@ useSeoMeta({ title: 'Сценарии чата', description: '21 интерак
           <B24Button label="Повторить пример" @click="selected = active; run()" />
         </div>
 
-        <DemoCopyButton
-          v-if="active === 'markdown' && ready"
-          text="const total = 12 + 8"
-          label="Копировать код"
-          class="justify-self-start"
-        />
-
         <B24Card v-if="active === 'progress' && (busy || outcome !== 'idle')">
           <h2 class="mb-2 font-semibold">Шаги выполнения</h2>
           <ol class="list-decimal space-y-1 ps-5">
