@@ -10,7 +10,7 @@ useSeoMeta({ title: 'Учебная запись', robots: 'noindex' })
       <ChatNavbar />
     </template>
     <template #body>
-      <B24Container class="py-6">
+      <B24Container class="pt-16 pb-6">
         <B24Card>
           <h1 class="text-xl font-semibold">Учебная запись</h1>
           <p class="my-4 break-all">{{ record }}</p>

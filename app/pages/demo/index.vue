@@ -199,7 +199,7 @@ useSeoMeta({ title: 'Сценарии чата', description: '21 интерак
       </ChatNavbar>
     </template>
     <template #body>
-      <B24Container class="demo-chat mx-auto grid w-full min-w-0 max-w-4xl gap-5 py-6">
+      <B24Container class="demo-chat mx-auto grid w-full min-w-0 max-w-4xl gap-5 pt-16 pb-6">
         <div class="space-y-2">
           <h1 class="text-2xl font-bold">Сценарии чата</h1>
           <p class="text-muted">21 виджет и сценарии взаимодействия на синтетических данных. Запросы в Битрикс24 и к платной модели не отправляются.</p>

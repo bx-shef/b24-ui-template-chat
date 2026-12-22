@@ -19,6 +19,7 @@ interface RecognitionConstructor {
 const audioError = ref('')
 const dictating = ref(false)
 let recognition: LocalRecognizer | undefined
+let dictationRevision = 0
 const audio = useTemplateRef<HTMLAudioElement>('audio')
 const listening = ref(false)
 let recordingTimeout: ReturnType<typeof setTimeout> | undefined
@@ -85,6 +86,7 @@ function togglePause() {
 }
 
 function stopDictation() {
+  dictationRevision++
   if (recognition) {
     recognition.onresult = recognition.onerror = recognition.onend = null
     recognition.abort()
@@ -100,17 +102,18 @@ async function dictate() {
     audioError.value = 'Браузер не поддерживает локальную диктовку. Можно вставить учебную расшифровку.'
     return
   }
-  const current = revision
+  const current = ++dictationRevision
   dictating.value = true
   try {
     const availability = await Constructor.available({ langs: ['ru-RU'], processLocally: true })
-    if (current !== revision || !dictating.value) return
+    if (current !== dictationRevision || !dictating.value) return
     if (availability !== 'available') throw new Error('Русский голосовой пакет недоступен')
     const local = new Constructor()
     if (!('processLocally' in local)) throw new Error('Локальное распознавание недоступно')
     recognition = local
     local.lang = 'ru-RU'
     local.processLocally = true
+    if (!local.processLocally) throw new Error('Локальное распознавание недоступно')
     local.onresult = (event) => {
       const transcript = event.results[0]?.[0]?.transcript?.trim()
       if (transcript) emit('prompt', transcript)
@@ -122,7 +125,7 @@ async function dictate() {
     }
     local.start()
   } catch {
-    if (current !== revision) return
+    if (current !== dictationRevision) return
     stopDictation()
     audioError.value = 'Локальная диктовка на русском недоступна. Можно вставить учебную расшифровку.'
   }

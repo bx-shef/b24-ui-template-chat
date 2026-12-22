@@ -7,6 +7,7 @@ async function verify(browser, width, scheme) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: scheme, permissions: ['clipboard-read', 'clipboard-write', 'microphone'] })
   try {
     const page = await context.newPage()
+    if (width === 390 && scheme === 'light') await page.clock.install()
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     const response = await page.goto(base + '/demo')
@@ -67,7 +68,6 @@ async function verify(browser, width, scheme) {
       await scenario('question')
       await page.getByRole('button', { name: 'Пропустить', exact: true }).click()
       await page.getByText('Пропустил уточнение. Использую текущий месяц.').waitFor()
-      await page.clock.install()
       await scenario('question')
       await page.getByText('За какой период показать итоги?').waitFor()
       await page.clock.runFor(46_000)
