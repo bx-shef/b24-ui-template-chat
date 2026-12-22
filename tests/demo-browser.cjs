@@ -1,0 +1,83 @@
+const assert = require('node:assert/strict')
+const { chromium } = require('playwright')
+const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173'
+const widgets = Object.keys(require('../shared/demo/widgets.json'))
+
+async function verify(browser, width, scheme) {
+  const context = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: scheme, permissions: ['clipboard-read', 'clipboard-write', 'microphone'] })
+  try {
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    const response = await page.goto(base + '/demo')
+    assert.equal(response.status(), 200)
+    await page.waitForFunction(() => {
+      const app = document.querySelector('#__nuxt')?.__vue_app__
+      return app && !app.config.globalProperties.$nuxt?.isHydrating
+    })
+    assert.ok(await page.locator('html').evaluate((element, theme) => element.classList.contains(theme), scheme))
+    const select = page.getByLabel('Сценарий', { exact: true })
+    const submit = page.getByRole('button', { name: 'Отправить пример', exact: true })
+    const clear = page.getByRole('button', { name: 'Новая учебная беседа', exact: true })
+    async function scenario(kind) {
+      if (await clear.isVisible()) await clear.click()
+      await select.selectOption(kind)
+      const stream = page.waitForResponse(reply => reply.url().endsWith('/api/demo/stream') && reply.request().method() === 'POST')
+      await submit.click()
+      assert.match((await stream).headers()['content-type'], /text\/event-stream/)
+      await clear.waitFor()
+    }
+    for (const kind of (width === 390 && scheme === 'light' ? widgets : ['chart', 'table', 'freeslots'])) {
+      await scenario(kind)
+      await page.locator('[data-widget="' + kind + '"]').waitFor()
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), kind)
+    }
+
+    await scenario('question')
+    await page.getByLabel('Декабрь', { exact: true }).check()
+    await page.getByLabel('Сделки', { exact: true }).check()
+    await page.getByRole('button', { name: 'Ответить', exact: true }).click()
+    await page.getByText('Ответ принят. Продолжаю подготовку отчёта.').waitFor()
+    await scenario('approval')
+    await page.getByRole('button', { name: 'Подтвердить пакет' }).click()
+    await page.getByText('Пакет обработан один раз.').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Подтвердить пакет' }).count(), 0)
+    await scenario('markdown')
+    await page.getByRole('table').waitFor()
+    await page.getByRole('button', { name: 'Копировать код' }).click()
+    await page.getByRole('button', { name: 'Скопировано' }).waitFor()
+    await page.getByText('История учебных бесед', { exact: true }).click()
+    await page.getByLabel('Поиск учебных бесед').fill('Markdown')
+    await page.getByRole('button', { name: 'Закрепить', exact: true }).click()
+    await page.getByRole('button', { name: 'Открепить', exact: true }).waitFor()
+    await select.selectOption('chart')
+    await page.getByRole('button', { name: 'Пример без данных' }).click()
+    await page.getByText('Для этого примера нет данных.').waitFor()
+    if (width === 390 && scheme === 'light') {
+      await page.getByRole('button', { name: 'Вложения', exact: true }).click()
+      await page.locator('input[type=file]').setInputFiles({ name: 'demo.txt', mimeType: 'text/plain', buffer: Buffer.from('Учебное вложение') })
+      await page.getByRole('button', { name: 'Отправить учебное сообщение' }).click()
+      await page.getByLabel('Отправленные вложения').getByText('demo.txt').waitFor()
+      await page.getByRole('button', { name: 'Звук и голос', exact: true }).click()
+      assert.equal(await page.locator('audio').evaluate(async audio => { await audio.play(); audio.pause(); return audio.error }), null)
+      await page.getByRole('button', { name: 'Записать с микрофона' }).click()
+      await page.getByRole('button', { name: 'Пауза', exact: true }).click()
+      await page.getByRole('button', { name: 'Продолжить запись' }).click()
+      await page.getByRole('button', { name: 'Отменить запись' }).click()
+      await page.getByText('Учебный клип', { exact: true }).waitFor()
+    }
+    assert.deepEqual(errors, [])
+    console.log('Cowork demo', width, scheme, 'PASS')
+  } finally {
+    await context.close()
+  }
+}
+
+;(async () => {
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
+  try {
+    for (const width of [390, 1440]) for (const theme of ['light', 'dark']) await verify(browser, width, theme)
+  } finally {
+    await browser.close()
+  }
+})().catch(error => { console.error(error); process.exitCode = 1 })

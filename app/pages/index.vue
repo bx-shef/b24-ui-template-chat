@@ -118,6 +118,7 @@ const quickChats = [
           <h1 class="text-3xl sm:text-4xl text-highlighted font-bold">
             {{ greeting }}
           </h1>
+          <B24Button to="/demo" label="Сценарии и виджеты чата" class="self-start" />
 
           <ChatPrompt
             v-model="input"
