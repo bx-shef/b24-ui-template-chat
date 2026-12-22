@@ -2,7 +2,23 @@
 const emit = defineEmits<{ prompt: [string], talk: [] }>()
 const status = ref<'idle' | 'recording' | 'paused' | 'ready'>('idle')
 const clip = ref('')
+interface LocalRecognizer {
+  lang: string
+  processLocally: boolean
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+  onerror: (() => void) | null
+  onend: (() => void) | null
+  start: () => void
+  abort: () => void
+}
+interface RecognitionConstructor {
+  new (): LocalRecognizer
+  available?: (options: { langs: string[], processLocally: boolean }) => Promise<string>
+}
+
 const audioError = ref('')
+const dictating = ref(false)
+let recognition: LocalRecognizer | undefined
 const audio = useTemplateRef<HTMLAudioElement>('audio')
 const listening = ref(false)
 let recordingTimeout: ReturnType<typeof setTimeout> | undefined
@@ -13,6 +29,7 @@ let revision = 0
 function cancel() {
   revision++
   clearTimeout(recordingTimeout)
+  stopDictation()
   audio.value?.pause()
   listening.value = false
   if (recorder && recorder.state !== 'inactive') recorder.stop()
@@ -67,6 +84,50 @@ function togglePause() {
   }
 }
 
+function stopDictation() {
+  if (recognition) {
+    recognition.onresult = recognition.onerror = recognition.onend = null
+    recognition.abort()
+    recognition = undefined
+  }
+  dictating.value = false
+}
+
+async function dictate() {
+  audioError.value = ''
+  const Constructor = (window as Window & { SpeechRecognition?: RecognitionConstructor }).SpeechRecognition
+  if (!Constructor || !Constructor.available) {
+    audioError.value = 'Браузер не поддерживает локальную диктовку. Можно вставить учебную расшифровку.'
+    return
+  }
+  const current = revision
+  dictating.value = true
+  try {
+    const availability = await Constructor.available({ langs: ['ru-RU'], processLocally: true })
+    if (current !== revision || !dictating.value) return
+    if (availability !== 'available') throw new Error('Русский голосовой пакет недоступен')
+    const local = new Constructor()
+    if (!('processLocally' in local)) throw new Error('Локальное распознавание недоступно')
+    recognition = local
+    local.lang = 'ru-RU'
+    local.processLocally = true
+    local.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript?.trim()
+      if (transcript) emit('prompt', transcript)
+    }
+    local.onerror = () => { audioError.value = 'Не удалось распознать речь локально.' }
+    local.onend = () => {
+      recognition = undefined
+      dictating.value = false
+    }
+    local.start()
+  } catch {
+    if (current !== revision) return
+    stopDictation()
+    audioError.value = 'Локальная диктовка на русском недоступна. Можно вставить учебную расшифровку.'
+  }
+}
+
 async function playTurn() {
   const player = audio.value
   if (!player) return
@@ -105,10 +166,12 @@ onUnmounted(cancel)
         <B24Button label="Завершить запись" @click="recorder?.stop()" />
       </template>
       <B24Button v-if="status !== 'idle'" label="Отменить запись" @click="cancel" />
+      <B24Button v-if="!dictating" label="Диктовать локально" :disabled="status === 'recording' || status === 'paused'" @click="dictate" />
+      <B24Button v-else label="Остановить диктовку" @click="stopDictation" />
       <B24Button label="Вставить пример расшифровки" @click="emit('prompt', 'Покажи график выручки по неделям')" />
       <B24Button label="Запустить учебный разговор" :disabled="listening || status === 'recording' || status === 'paused'" @click="playTurn" />
     </div>
     <p v-if="audioError" class="mt-2 text-sm" role="alert">{{ audioError }}</p>
-    <p class="mt-3 text-sm">Запись хранится в браузере. Расшифровка и разговор используют учебный пример.</p>
+    <p class="mt-3 text-sm">Запись остаётся в браузере. Для диктовки нужен локальный пакет русского языка. Пример расшифровки и разговор доступны без него.</p>
   </B24Card>
 </template>

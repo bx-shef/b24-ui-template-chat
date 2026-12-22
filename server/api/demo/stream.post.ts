@@ -12,6 +12,7 @@ const request = z.object({
   scenario: z.string().trim().refine(isDemoScenario),
   decision: z.enum(['answer', 'skip', 'expire', 'approve', 'decline']).optional(),
   empty: z.boolean().optional(),
+  note: z.string().max(160).optional(),
   period: z.enum(['Ноябрь', 'Декабрь']).optional(),
   dimensions: z.array(z.enum(['Сделки', 'Задачи', 'Звонки'])).max(3).optional()
 })
@@ -23,7 +24,7 @@ export default defineEventHandler(async (event) => {
     event.res.headers.set('retry-after', String(wait))
     throw createError({ status: 429, message: 'Лимит учебных ответов исчерпан. Повторите позже.' })
   }
-  const { scenario, decision, empty, period, dimensions } = await readChatPayload(event, request, 2048)
+  const { scenario, decision, empty, period, dimensions, note } = await readChatPayload(event, request, 2048)
   if (decision && (['approve', 'decline'].includes(decision) ? scenario !== 'approval' : scenario !== 'question')) {
     throw createError({ status: 400, message: 'Действие недоступно для этого сценария.' })
   }
@@ -86,6 +87,9 @@ export default defineEventHandler(async (event) => {
         await delay(180, undefined, { signal: event.req.signal })
       }
       writer.write({ type: 'text-end', id })
+      if (decision === 'answer' && note?.trim()) {
+        writer.write({ type: 'data-demo-note', data: { text: note.trim() } })
+      }
       if (Object.hasOwn(fixtures, scenario)) {
         writer.write({ type: 'data-demo-widget', data: { kind: scenario, value: empty ? null : fixtures[scenario as keyof typeof fixtures] } })
       }

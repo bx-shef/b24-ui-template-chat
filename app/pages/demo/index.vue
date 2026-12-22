@@ -7,6 +7,7 @@ import { demoCatalog, isDemoScenario } from '#shared/demo/catalog'
 import type { DemoScenario } from '#shared/demo/catalog'
 
 type Decision = 'answer' | 'skip' | 'expire' | 'approve' | 'decline'
+type NotePart = { type: 'data-demo-note', data: { text: string } }
 type StepPart = { type: 'data-demo-step', data: { title: string, status: string } }
 type DemoPart = { type: 'data-demo-widget', data: { kind: string, value: unknown } }
 const scenarios = Object.entries(demoCatalog).map(([id, label]) => ({ id, label }))
@@ -73,6 +74,7 @@ const { messages, status, error, sendMessage, stop, clearError } = useChat({
 })
 const busy = computed(() => status.value === 'streaming' || status.value === 'submitted')
 const ready = computed(() => outcome.value === 'complete' && !busy.value)
+const notePart = (part: UIMessage['parts'][number]) => part.type === 'data-demo-note' ? part as NotePart : undefined
 const stepPart = (part: UIMessage['parts'][number]) => part.type === 'data-demo-step' ? part as StepPart : undefined
 const widgetPart = (part: UIMessage['parts'][number]) => part.type === 'data-demo-widget' ? part as DemoPart : undefined
 
@@ -106,7 +108,7 @@ async function run(option?: Decision, empty = false) {
       scenario: active.value,
       decision: option,
       empty,
-      ...(option === 'answer' ? { period: period.value, dimensions: dimensions.value } : {})
+      ...(option === 'answer' ? { period: period.value, dimensions: dimensions.value, note: custom.value.trim() } : {})
     }
   })
   saveHistory()
@@ -149,6 +151,7 @@ function openThread(thread: DemoThread) {
 function clear() {
   if (busy.value) return
   threadId.value = ''
+  input.value = ''
   messages.value = []
   outcome.value = 'idle'
   decision.value = undefined
@@ -245,6 +248,7 @@ useSeoMeta({ title: 'Сценарии чата', description: '21 интерак
               </B24ChatReasoning>
               <p v-else-if="isTextUIPart(part) && message.role === 'user'" class="whitespace-pre-wrap wrap-anywhere">{{ part.text }}</p>
               <ChatComark v-else-if="isTextUIPart(part)" :value="part.text" :streaming="part.state === 'streaming' && busy" />
+              <p v-else-if="notePart(part)" class="wrap-anywhere">Пожелание к отчёту: {{ notePart(part)!.data.text }}</p>
               <p v-else-if="stepPart(part)" class="text-sm" data-demo-step>
                 {{ stepPart(part)!.data.title }} — {{ stepPart(part)!.data.status }}
               </p>
