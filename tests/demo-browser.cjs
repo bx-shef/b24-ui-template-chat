@@ -16,6 +16,7 @@ async function verify(browser, width, scheme) {
       return app && !app.config.globalProperties.$nuxt?.isHydrating
     })
     assert.ok(await page.locator('html').evaluate((element, theme) => element.classList.contains(theme), scheme))
+    await page.locator('[data-demo-logo] svg').waitFor()
     const select = page.getByLabel('Сценарий', { exact: true })
     const submit = page.getByRole('button', { name: 'Отправить пример', exact: true })
     const clear = page.getByRole('button', { name: 'Новая учебная беседа', exact: true })
@@ -29,15 +30,22 @@ async function verify(browser, width, scheme) {
     }
     for (const kind of widgets) {
       await scenario(kind)
-      await page.locator('[data-widget="' + kind + '"]').waitFor()
+      const widget = page.locator('[data-widget="' + kind + '"]')
+      await widget.waitFor()
+      if (kind === 'record') assert.match(await widget.getByRole('link').getAttribute('href'), /^\/demo\/record\?path=/)
+      if (kind === 'freeslots') {
+        await widget.getByRole('button', { name: /Записать на 09/ }).click()
+        assert.match(await page.getByRole('textbox', { name: 'Промпт примера' }).inputValue(), /09:00/)
+      }
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), kind)
     }
 
     await scenario('question')
+    await page.locator('[data-slot=chevronIcon]').last().waitFor()
     await page.getByLabel('Декабрь', { exact: true }).check()
     await page.getByLabel('Сделки', { exact: true }).check()
     await page.getByRole('button', { name: 'Ответить', exact: true }).click()
-    await page.getByText('Ответ принят. Продолжаю подготовку отчёта.').waitFor()
+    await page.getByText('Ответ принят. Учебный отчёт за декабрь: Сделки — 26.').waitFor()
     await scenario('approval')
     await page.getByRole('button', { name: 'Подтвердить пакет' }).click()
     await page.getByText('Пакет обработан один раз.').waitFor()
@@ -45,7 +53,7 @@ async function verify(browser, width, scheme) {
     await scenario('markdown')
     await page.getByRole('table').waitFor()
     await page.getByRole('button', { name: 'Скопировать код в буфер обмена', exact: true }).click()
-    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /const total = 12 \+ 8/)
+    await page.waitForFunction(async () => /const total = 12 \+ 8/.test(await navigator.clipboard.readText()))
     await page.getByText('История учебных бесед', { exact: true }).click()
     await page.getByLabel('Поиск учебных бесед').fill('Markdown')
     await page.getByRole('button', { name: 'Закрепить', exact: true }).click()
@@ -66,7 +74,7 @@ async function verify(browser, width, scheme) {
       await page.getByRole('button', { name: 'Остановить ответ' }).click()
       await page.getByText('Ответ остановлен.', { exact: false }).waitFor()
       await page.getByRole('button', { name: 'Повторить пример' }).click()
-      await page.getByText('Повторный расчёт — завершено').waitFor()
+      await page.getByText('Повторный расчёт — Завершено').waitFor()
       await page.getByRole('button', { name: 'Вложения', exact: true }).click()
       await page.locator('input[type=file]').setInputFiles({ name: 'demo.txt', mimeType: 'text/plain', buffer: Buffer.from('Учебное вложение') })
       await page.getByRole('button', { name: 'Отправить учебное сообщение' }).click()

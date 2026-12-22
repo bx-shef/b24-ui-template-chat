@@ -7,6 +7,7 @@ import { demoCatalog, isDemoScenario } from '#shared/demo/catalog'
 import type { DemoScenario } from '#shared/demo/catalog'
 
 type Decision = 'answer' | 'skip' | 'expire' | 'approve' | 'decline'
+type StepPart = { type: 'data-demo-step', data: { title: string, status: string } }
 type DemoPart = { type: 'data-demo-widget', data: { kind: string, value: unknown } }
 const scenarios = Object.entries(demoCatalog).map(([id, label]) => ({ id, label }))
 const selected = ref<DemoScenario>('kpi')
@@ -36,6 +37,8 @@ const matchingThreads = computed(() => threads.value
   .sort((a, b) => Number(b.pinned) - Number(a.pinned)))
 const files = ref(false)
 const voice = ref(false)
+const talk = ref(false)
+const voiceStatus = ref('')
 const { csrf, headerName } = useCsrf()
 
 const { messages, status, error, sendMessage, stop, clearError } = useChat({
@@ -46,16 +49,31 @@ const { messages, status, error, sendMessage, stop, clearError } = useChat({
       return { body: body ?? {} }
     }
   }),
-  onFinish: ({ isAbort, isError }) => {
+  onFinish: ({ message, isAbort, isError }) => {
     if (!isAbort && !isError) {
       outcome.value = 'complete'
       if (active.value === 'question' && !decision.value) remaining.value = 45
       if (decision.value === 'approve') confirmed.value = true
+      if (active.value === 'voice' && talk.value) {
+        talk.value = false
+        const reply = message.parts.filter(isTextUIPart).map(part => part.text).join(' ')
+        if ('speechSynthesis' in window && reply) {
+          const utterance = new SpeechSynthesisUtterance(reply)
+          utterance.lang = 'ru-RU'
+          utterance.onend = () => { voiceStatus.value = 'Разговор завершён' }
+          utterance.onerror = () => { voiceStatus.value = 'Озвучивание недоступно. Ответ доступен в сообщении.' }
+          voiceStatus.value = 'Озвучиваю ответ'
+          window.speechSynthesis.speak(utterance)
+        } else {
+          voiceStatus.value = 'Ответ доступен в сообщении'
+        }
+      }
     }
   }
 })
 const busy = computed(() => status.value === 'streaming' || status.value === 'submitted')
 const ready = computed(() => outcome.value === 'complete' && !busy.value)
+const stepPart = (part: UIMessage['parts'][number]) => part.type === 'data-demo-step' ? part as StepPart : undefined
 const widgetPart = (part: UIMessage['parts'][number]) => part.type === 'data-demo-widget' ? part as DemoPart : undefined
 
 function choose(event: Event) {
@@ -83,11 +101,21 @@ async function run(option?: Decision, empty = false) {
   const text = option ? labels[option] : input.value.trim() || (empty ? 'Показать пустой результат' : demoCatalog[active.value])
   input.value = ''
   if (!threadId.value) threadId.value = crypto.randomUUID()
-  await sendMessage({ text }, { body: { scenario: active.value, decision: option, empty } })
+  await sendMessage({ text }, {
+    body: {
+      scenario: active.value,
+      decision: option,
+      empty,
+      ...(option === 'answer' ? { period: period.value, dimensions: dimensions.value } : {})
+    }
+  })
   saveHistory()
 }
 function cancel() {
   outcome.value = 'stopped'
+  talk.value = false
+  voiceStatus.value = ''
+  window.speechSynthesis?.cancel()
   void stop()
 }
 function saveHistory() {
@@ -103,7 +131,7 @@ function saveHistory() {
     confirmed: confirmed.value,
     decision: decision.value
   }
-  threads.value = [next, ...threads.value.filter(thread => thread.id !== next.id)].slice(0, 12)
+  threads.value = [next, ...threads.value.filter(thread => thread.id !== next.id)].sort((a, b) => Number(b.pinned) - Number(a.pinned)).slice(0, 12)
 }
 
 function openThread(thread: DemoThread) {
@@ -127,6 +155,19 @@ function clear() {
   remaining.value = 0
   confirmed.value = false
 }
+function eraseHistory() {
+  if (busy.value) return
+  clear()
+  threads.value = []
+}
+
+function voiceTurn() {
+  selected.value = 'voice'
+  talk.value = true
+  voiceStatus.value = 'Готовлю ответ'
+  void run()
+}
+
 function selectPrompt(text: string) {
   input.value = text
   if (/запиши|записать|отправь|создай|обращение/i.test(text)) selected.value = 'approval'
@@ -138,7 +179,10 @@ provide('chatAsk', selectPrompt)
 useIntervalFn(() => {
   if (remaining.value > 0 && --remaining.value === 0 && !decision.value) void run('expire')
 }, 1000, { immediate: import.meta.client })
-onBeforeUnmount(() => { if (busy.value) void stop() })
+onBeforeUnmount(() => {
+  if (busy.value) void stop()
+  window.speechSynthesis?.cancel()
+})
 useSeoMeta({ title: 'Сценарии чата', description: '21 интерактивный виджет Bitrix24 UI на синтетических данных.' })
 </script>
 
@@ -147,7 +191,7 @@ useSeoMeta({ title: 'Сценарии чата', description: '21 интерак
     <template #header>
       <ChatNavbar>
         <template #title>
-          <ChatLogo />
+          <span data-demo-logo><ChatLogo /></span>
         </template>
       </ChatNavbar>
     </template>
@@ -161,6 +205,8 @@ useSeoMeta({ title: 'Сценарии чата', description: '21 интерак
         <details class="rounded-lg border border-default p-3">
           <summary class="cursor-pointer font-medium">История учебных бесед</summary>
           <B24Input v-model="filter" aria-label="Поиск учебных бесед" placeholder="Поиск по первому сообщению" class="my-3" />
+          <p class="mb-2 text-sm">Учебные сообщения сохраняются в этом браузере.</p>
+          <B24Button v-if="threads.length" :disabled="busy" label="Очистить учебную историю" class="mb-2" @click="eraseHistory" />
           <ul v-if="matchingThreads.length" class="grid gap-2">
             <li v-for="thread in matchingThreads" :key="thread.id" class="flex min-w-0 flex-wrap gap-2">
               <B24Button :label="thread.title" :disabled="busy" class="max-w-full" @click="openThread(thread)" />
@@ -186,7 +232,8 @@ useSeoMeta({ title: 'Сценарии чата', description: '21 интерак
           </div>
         </form>
 
-        <DemoVoice v-if="voice || selected === 'voice'" @prompt="selectPrompt" @talk="selected = 'voice'; run()" />
+        <DemoVoice v-if="voice || selected === 'voice'" @prompt="selectPrompt" @talk="voiceTurn" />
+        <p v-if="voiceStatus" role="status">{{ voiceStatus }}</p>
         <DemoFiles v-if="files || selected === 'attachments'" />
 
         <div class="grid min-w-0 gap-4" aria-label="Учебная беседа">
@@ -196,7 +243,11 @@ useSeoMeta({ title: 'Сценарии чата', description: '21 интерак
               <B24ChatReasoning v-if="isReasoningUIPart(part)" :text="part.text" :streaming="part.state === 'streaming' && busy" chevron="leading">
                 <ChatComark :value="part.text" :streaming="part.state === 'streaming' && busy" />
               </B24ChatReasoning>
+              <p v-else-if="isTextUIPart(part) && message.role === 'user'" class="whitespace-pre-wrap wrap-anywhere">{{ part.text }}</p>
               <ChatComark v-else-if="isTextUIPart(part)" :value="part.text" :streaming="part.state === 'streaming' && busy" />
+              <p v-else-if="stepPart(part)" class="text-sm" data-demo-step>
+                {{ stepPart(part)!.data.title }} — {{ stepPart(part)!.data.status }}
+              </p>
               <DemoWidget v-else-if="widgetPart(part)" :kind="widgetPart(part)!.data.kind" :value="widgetPart(part)!.data.value" />
             </template>
           </article>
@@ -207,17 +258,6 @@ useSeoMeta({ title: 'Сценарии чата', description: '21 интерак
           {{ error ? 'Не удалось завершить ответ.' : 'Ответ остановлен.' }}
           <B24Button label="Повторить пример" @click="selected = active; run()" />
         </div>
-
-        <B24Card v-if="active === 'progress' && (busy || outcome !== 'idle')">
-          <h2 class="mb-2 font-semibold">Шаги выполнения</h2>
-          <ol class="list-decimal space-y-1 ps-5">
-            <li>Подготовка учебных данных — {{ busy ? 'выполняется' : 'завершено' }}</li>
-            <li v-if="!busy">Чтение внешнего портала — пропущено</li>
-            <li v-if="ready">Первая попытка расчёта — учебная ошибка</li>
-            <li v-if="ready">Повторный расчёт — завершено</li>
-            <li v-if="outcome === 'stopped'">Остановлено по запросу</li>
-          </ol>
-        </B24Card>
 
         <B24Card v-if="active === 'question' && ready && !decision">
           <h2 class="mb-2 font-semibold">За какой период показать итоги?</h2>
@@ -263,6 +303,9 @@ useSeoMeta({ title: 'Сценарии чата', description: '21 интерак
 
 <style scoped>
 .demo-chat {
+  --chat-accent-2: var(--ui-color-accent-main-primary);
+  --chat-card: var(--ui-color-bg-content-inapp);
+  --chat-line: var(--ui-color-divider-default);
   --chat-muted: var(--ui-color-design-plain-na-content-secondary);
   --chat-cornflower-1: var(--ui-color-accent-main-primary);
   --chat-cornflower-2: var(--ui-color-accent-main-primary);

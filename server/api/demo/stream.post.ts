@@ -1,18 +1,32 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { defineEventHandler } from 'nuxt/server'
+import { createError, defineEventHandler } from 'nuxt/server'
 import { createUIMessageStream, createUIMessageStreamResponse } from 'ai'
 import { z } from 'zod'
 import { demoCatalog, isDemoScenario } from '#shared/demo/catalog'
 import fixtures from '#shared/demo/widgets.json'
+import { createWriteQuota } from '../../utils/writeQuota'
+
+const takeStream = createWriteQuota(240, 1800)
 
 const request = z.object({
   scenario: z.string().trim().refine(isDemoScenario),
   decision: z.enum(['answer', 'skip', 'expire', 'approve', 'decline']).optional(),
-  empty: z.boolean().optional()
+  empty: z.boolean().optional(),
+  period: z.enum(['Ноябрь', 'Декабрь']).optional(),
+  dimensions: z.array(z.enum(['Сделки', 'Задачи', 'Звонки'])).max(3).optional()
 })
 
 export default defineEventHandler(async (event) => {
-  const { scenario, decision, empty } = await readChatPayload(event, request)
+  const ip = (event.req.headers.get('x-forwarded-for') || '').split(',').at(-1)?.trim() || 'unknown'
+  const wait = takeStream([ip])
+  if (wait) {
+    event.res.headers.set('retry-after', String(wait))
+    throw createError({ status: 429, message: 'Лимит учебных ответов исчерпан. Повторите позже.' })
+  }
+  const { scenario, decision, empty, period, dimensions } = await readChatPayload(event, request, 2048)
+  if (decision && (['approve', 'decline'].includes(decision) ? scenario !== 'approval' : scenario !== 'question')) {
+    throw createError({ status: 400, message: 'Действие недоступно для этого сценария.' })
+  }
   const stream = createUIMessageStream({
     onError: () => 'Не удалось завершить демонстрационный ответ.',
     execute: async ({ writer }) => {
@@ -23,9 +37,38 @@ export default defineEventHandler(async (event) => {
       writer.write({ type: 'reasoning-delta', id, delta: 'Выбираю синтетические данные для примера.' })
       await delay(180, undefined, { signal: event.req.signal })
       writer.write({ type: 'reasoning-end', id })
+      const step = (key: string, title: string, status: string) => {
+        writer.write({ type: 'data-demo-step', id: key, data: { title, status } })
+      }
+      if (scenario === 'progress') {
+        step('prepare', 'Подготовка учебных данных', 'Выполняется')
+        await delay(180, undefined, { signal: event.req.signal })
+        step('prepare', 'Подготовка учебных данных', 'Готово')
+        step('portal', 'Чтение внешнего портала', 'Пропущено')
+        step('calculation', 'Первый расчёт', 'Учебная ошибка')
+        step('retry', 'Повторный расчёт', 'Выполняется')
+        await delay(180, undefined, { signal: event.req.signal })
+        step('retry', 'Повторный расчёт', 'Завершено')
+      }
+      if (scenario === 'approval' && decision) {
+        const records = ['Позвонить клиенту', 'Подготовить предложение']
+        for (const [index, title] of records.entries()) {
+          if (decision === 'approve') {
+            step('record-' + index, title, 'Выполняется')
+            await delay(180, undefined, { signal: event.req.signal })
+          }
+          step('record-' + index, title, decision === 'approve' ? 'Выполнено' : 'Отменено')
+        }
+      }
       writer.write({ type: 'text-start', id })
+      const month = period ?? 'Декабрь'
+      const counts = month === 'Ноябрь'
+        ? { Сделки: 18, Задачи: 12, Звонки: 32 }
+        : { Сделки: 26, Задачи: 16, Звонки: 38 }
+      const selected = dimensions?.length ? [...new Set(dimensions)] : ['Сделки', 'Задачи', 'Звонки'] as const
+      const summary = selected.map(key => `${key} — ${counts[key]}`).join(', ')
       const result = {
-        answer: 'Ответ принят. Продолжаю подготовку отчёта.',
+        answer: 'Ответ принят. Учебный отчёт за ' + month.toLocaleLowerCase('ru') + ': ' + summary + '.',
         skip: 'Пропустил уточнение. Использую текущий месяц.',
         expire: 'Время истекло. Изменений нет.',
         approve: 'Подтверждение принято. Две демонстрационные задачи обработаны.',
@@ -36,7 +79,9 @@ export default defineEventHandler(async (event) => {
         ? [result[decision]]
         : scenario === 'markdown'
           ? ['Результат по сделкам.\n\n', markdown]
-          : ['Демонстрационный ответ. ', demoCatalog[scenario] + '.']) {
+          : scenario === 'voice'
+            ? ['Это учебный голосовой ответ. ', 'График выручки доступен в соседнем примере.']
+            : ['Демонстрационный ответ. ', demoCatalog[scenario] + '.']) {
         writer.write({ type: 'text-delta', id, delta })
         await delay(180, undefined, { signal: event.req.signal })
       }
