@@ -2,7 +2,6 @@
 defineProps<{
   title: string
   description: string
-  color?: 'danger' | 'warning' | 'primary' | 'success'
 }>()
 
 const emit = defineEmits<{ close: [boolean] }>()
@@ -12,19 +11,14 @@ const emit = defineEmits<{ close: [boolean] }>()
   <B24Modal
     :title="title"
     :description="description"
-    :b24ui="{
-      footer: 'flex-row-reverse justify-start'
+    :confirm="{
+      warning: true,
+      actions: [
+        { key: 'cancel', label: 'Отмена' },
+        { key: 'confirm', label: 'Удалить' }
+      ]
     }"
-    :close="false"
-    :dismissible="false"
-  >
-    <template #footer>
-      <B24Button :color="color" label="Удалить" @click="emit('close', true)" />
-      <B24Button
-        color="air-tertiary-no-accent"
-        label="Отмена"
-        @click="emit('close', false)"
-      />
-    </template>
-  </B24Modal>
+    @confirm="emit('close', true)"
+    @update:open="!$event && emit('close', false)"
+  />
 </template>
