@@ -44,6 +44,7 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           curl -fsSL --retry 25 --retry-all-errors --retry-delay 1 http://127.0.0.1:4173/ -o /dev/null || { cat "$RUNNER_TEMP/template.log"; exit 1; }
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tests/browser.cjs
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tests/demo-browser.cjs
 
   live-provider:
     needs: verify
