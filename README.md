@@ -7,7 +7,7 @@
 [Открыть демо](https://chat.templates.bx-shef.by/) · [Мобильный экран](screenshots/mobile.png) · [Архитектура, MCP, Skills и промпт для адаптации](AGENTS.md) · [Исходный шаблон](https://github.com/nuxt-ui-templates/chat/tree/5ea0394a891e1f467e0664b2373187ae432a2a32)
 
 ```sh
-git clone https://github.com/bx-shef/b24-ui-template-chat.git
+git clone --branch main https://github.com/bx-shef/b24-ui-template-chat.git
 cd b24-ui-template-chat
 npm ci
 npm run dev
@@ -32,7 +32,7 @@ npm run dev
 
 ## Docker
 
-Публичное демо собирается из закреплённой ревизии в образ `ghcr.io/bx-shef/b24-ui-template-chat:staging`. Секреты передаются при запуске. Выделите приложению том для базы, вложений и ключей подписи сеанса.
+Публичное демо собирается из проверенной ветки `main` в образ `ghcr.io/bx-shef/b24-ui-template-chat:staging`. Секреты передаются при запуске. Выделите приложению том для базы, вложений и ключей подписи сеанса.
 
 ```sh
 docker run -d --name b24-chat --restart unless-stopped \
@@ -40,7 +40,7 @@ docker run -d --name b24-chat --restart unless-stopped \
   -e CHAT_DATA_DIR=/app/data -v b24-chat-data:/app/data ghcr.io/bx-shef/b24-ui-template-chat:staging
 ```
 
-Для существующей установки семейства укажите параметры в файле `chat.env` на хосте Compose. [Сборка и публикация](https://github.com/bx-shef/b24-ui/blob/staging/mock-first-templates-116/deploy/templates/README.md)
+Для существующей установки семейства укажите параметры в файле `chat.env` на хосте Compose. [Сборка и публикация](https://github.com/bx-shef/b24-ui/blob/main/deploy/templates/README.md)
 
 [Возможности провайдеров, вложения и история](SERVER.md)
 
