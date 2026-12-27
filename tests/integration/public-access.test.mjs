@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -39,14 +40,12 @@ function browserSession(origin, forwarded) {
   }
 }
 
-test('open demo answers without a code, and limits requests, lengths and provider failures', { timeout: 60_000 }, async (t) => {
-  let mode = 'ok'
-  let calls = 0
+async function startDemo(t, control = { calls: 0 }) {
   const provider = createServer(async (req, res) => {
     req.resume()
     await once(req, 'end')
-    calls++
-    if (mode === 'balance') {
+    control.calls++
+    if (control.mode === 'balance') {
       res.writeHead(402, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: { message: 'Insufficient Balance' } }))
       return
@@ -90,6 +89,12 @@ test('open demo answers without a code, and limits requests, lengths and provide
     await delay(100)
   }
 
+  return { origin, logs: () => output }
+}
+
+test('open demo answers without a code, and limits requests, lengths and provider failures', { timeout: 60_000 }, async (t) => {
+  const control = { calls: 0, mode: 'ok' }
+  const { origin, logs } = await startDemo(t, control)
   const settings = await (await fetch(origin + '/api/model')).json()
   assert.equal(settings.configured, true)
   assert.equal(settings.requiresToken, false)
@@ -122,15 +127,15 @@ test('open demo answers without a code, and limits requests, lengths and provide
 
   // Длина вопроса: и при создании чата, и при отправке.
   await first('/api/chats', { method: 'POST', body: { id: crypto.randomUUID(), message: { role: 'user', parts: [{ type: 'text', text: 'я'.repeat(51) }] } }, status: 413 })
-  const callsBefore = calls
+  const callsBefore = control.calls
   const long = await ask(first, 'я'.repeat(51), { id, create: false, status: 413 })
   assert.match(long.response.json().message, /сократите/)
-  assert.equal(calls, callsBefore)
+  assert.equal(control.calls, callsBefore)
 
   // Вложение посетителю не принимается: его текст ушёл бы в модель мимо лимита длины.
   const attachment = { id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text: 'Прочитай' }, { type: 'file', mediaType: 'text/plain', url: '/api/files/' + crypto.randomUUID() }] }
   await first('/api/chats', { method: 'POST', body: { id: crypto.randomUUID(), message: attachment }, status: 400 })
-  assert.equal(calls, callsBefore)
+  assert.equal(control.calls, callsBefore)
 
   // Лимит посетителя: три ответа в час, четвёртый — 429 с понятным текстом и без обращения к модели.
   await ask(first, 'Второй', { id, create: false })
@@ -144,15 +149,52 @@ test('open demo answers without a code, and limits requests, lengths and provide
   await ask(second, 'Новый посетитель')
 
   // Сбой модели (нет средств): потоком приходит понятное сообщение, но не текст провайдера и не ключ.
-  mode = 'balance'
+  control.mode = 'balance'
   const failed = await ask(await visitor('203.0.113.3'), 'Вопрос при пустом балансе')
   assert.match(failed.response.text, /Баланс ключа провайдера исчерпан/)
   assert.ok(!failed.response.text.includes('sk-secret') && !failed.response.text.includes('Insufficient'))
-  mode = 'ok'
+  control.mode = 'ok'
 
   // Потолок стенда (6) общий для всех посетителей.
   await ask(await visitor('203.0.113.4'), 'Шестой ответ за сутки')
   const over = await ask(await visitor('203.0.113.5'), 'Седьмой', { status: 429 })
   assert.match(over.response.json().message, /Дневной лимит/)
-  assert.ok(!output.includes('sk-secret-provider-key'), 'ключ не попадает в журнал сервера')
+  assert.ok(!logs().includes('sk-secret-provider-key'), 'ключ не попадает в журнал сервера')
+})
+
+test('После HTTP 413 можно исправить вопрос и отправить его один раз', { skip: !process.env.CHAT_BROWSER_TESTS }, async t => {
+  const { chromium } = createRequire(import.meta.url)('playwright')
+  const { origin } = await startDemo(t)
+
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await page.goto(origin)
+  const input = page.locator('textarea').first()
+  await input.fill('Первый вопрос')
+  await input.press('Enter')
+  await page.getByText('Ответ модели', { exact: true }).first().waitFor()
+
+  const long = 'я'.repeat(51)
+  const submissions = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith(new URL(page.url()).pathname.replace('/chat/', '/api/chats/'))) {
+      submissions.push(request.postDataJSON().trigger)
+    }
+  })
+  const rejected = page.waitForResponse(response => response.status() === 413)
+  await input.fill(long)
+  await input.press('Enter')
+  await rejected
+  await page.waitForFunction(text => {
+    const field = document.querySelector('textarea')
+    return field?.value === text && !field.disabled
+  }, long)
+  await input.fill('Короткий вопрос')
+  await input.press('Enter')
+  await page.getByText('Ответ модели', { exact: true }).nth(1).waitFor()
+  assert.deepEqual(submissions, ['submit-message', 'submit-message'])
+  await page.reload()
+  await page.getByText('Короткий вопрос', { exact: true }).waitFor()
+  assert.equal(await page.getByText(long, { exact: true }).count(), 0)
 })
