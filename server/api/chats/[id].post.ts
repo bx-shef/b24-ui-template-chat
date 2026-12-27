@@ -35,16 +35,29 @@ export default defineEventHandler(async (event) => {
     return { ...input, trigger, message: trigger === 'submit-message' ? input.messages.at(-1) : undefined }
   }, z.object({
     edit: z.boolean().optional(),
+    retry: z.object({ answer: z.string(), last: z.string() }).optional(),
     model: z.string(),
     message: userMessageSchema.optional(),
     trigger: z.enum(['submit-message', 'regenerate-message']),
     webSearch: z.boolean().default(true),
     reasoning: z.boolean().default(true)
   }))
-  const { edit, model, message, trigger, webSearch, reasoning } = await readChatPayload(event, payload)
+  const { retry, edit, model, message, trigger, webSearch, reasoning } = await readChatPayload(event, payload)
 
   const provider = getChatModel(model)
   if (trigger === 'submit-message' && !message) throw createError({ status: 400, message: 'Не указано сообщение.' })
+
+  if (retry && trigger !== 'regenerate-message') throw createError({ status: 400 })
+  // Сравниваем и содержимое: при обновлении вопроса его id сохраняется.
+  const revision = { id: schema.messages.id, role: schema.messages.role, parts: sql<string>`${schema.messages.parts}` }
+  const snapshot = retry
+    ? await db.select(revision).from(schema.messages)
+        .where(eq(schema.messages.chatId, chat.id)).orderBy(asc(schema.messages.createdAt), sql`rowid`)
+    : []
+  const cut = snapshot.findIndex(row => row.id === retry?.answer && row.role === 'assistant')
+  if (retry && (cut < 1 || snapshot[cut - 1]?.role !== 'user' || snapshot.at(-1)?.id !== retry.last)) {
+    throw createError({ status: 409, message: 'Переписка изменилась. Обновите страницу.' })
+  }
 
   // Посетитель открытого демо: длина вопроса и разговора, затем число запросов на посетителя и на стенд.
   if (access === 'visitor') {
@@ -71,7 +84,7 @@ export default defineEventHandler(async (event) => {
     })
   } else if (access === 'visitor') {
     const [{ total } = { total: 0 }] = await db.select({ total: count() }).from(schema.messages).where(eq(schema.messages.chatId, id))
-    assertChatLength(total)
+    assertChatLength(retry ? cut : total)
     consumeChatQuota(event, session.id)
   }
 
@@ -128,8 +141,13 @@ export default defineEventHandler(async (event) => {
   const errorMessage = describeModelError
   const timeout = AbortSignal.timeout(chatLimits().modelTimeoutMs)
   let finished = false
+  let replaced = false
+  let failed = false
   const stream = createUIMessageStream({
-    onError: errorMessage,
+    onError: error => {
+      failed = true
+      return errorMessage(error)
+    },
     execute: async ({ writer }) => {
       // Тайм-аут SDK завершает поток частью abort без текста ошибки: сообщаем о нём сами, до остановки потока.
       const onTimeout = () => {
@@ -153,7 +171,7 @@ export default defineEventHandler(async (event) => {
 - Пиши ясно и по делу. Разбивай сложные темы на части и добавляй примеры, если они помогают.
 
 ${webSearchInstructions}`,
-        messages: await convertToModelMessages(await messagesForProvider(id, chat.userId)),
+        messages: await convertToModelMessages(await messagesForProvider(id, chat.userId, retry ? cut : undefined)),
         tools: {
           chart: chartTool,
           weather: weatherTool,
@@ -198,8 +216,30 @@ ${webSearchInstructions}`,
           }))
         : output)
     },
-    onEnd: async ({ messages }) => {
+    onEnd: async ({ messages, responseMessage, finishReason, isAborted, isCancelled }) => {
       finished = true
+      if (retry) {
+        const cancelled = () => event.req.signal.aborted || timeout.aborted
+        if (failed || isAborted || isCancelled || cancelled() || finishReason !== 'stop'
+          || !responseMessage.parts.some(part => part.type === 'text' && part.text.trim())) return
+
+        // Не держим транзакцию во время генерации. Не затираем изменения другой вкладки.
+        replaced = await db.transaction(async tx => {
+          const current = await tx.select(revision).from(schema.messages)
+            .where(eq(schema.messages.chatId, chat.id)).orderBy(asc(schema.messages.createdAt), sql`rowid`)
+          if (cancelled() || current.length !== snapshot.length || current.some((row, i) => {
+            const previous = snapshot[i]
+            return !previous || row.id !== previous.id || row.role !== previous.role || row.parts !== previous.parts
+          })) return false
+          await tx.delete(schema.messages).where(inArray(schema.messages.id, snapshot.slice(cut).map(row => row.id)))
+          await tx.insert(schema.messages).values({
+            id: responseMessage.id, chatId: chat.id, role: 'assistant', parts: responseMessage.parts
+          })
+          if (cancelled()) tx.rollback()
+          return true
+        })
+        return
+      }
       if (!messages.length) return
       await db.insert(schema.messages).values(messages.map(message => ({
         id: message.id,
@@ -211,6 +251,11 @@ ${webSearchInstructions}`,
   })
 
   return createUIMessageStreamResponse({
-    stream
+    stream: retry ? stream.pipeThrough(new TransformStream({
+      flush(controller) {
+        if (replaced) controller.enqueue({ type: 'data-replaced', data: retry.answer, transient: true })
+        else controller.enqueue({ type: 'error', errorText: 'Ответ не заменён. Обновите переписку и повторите запрос.' })
+      }
+    })) : stream
   })
 })
