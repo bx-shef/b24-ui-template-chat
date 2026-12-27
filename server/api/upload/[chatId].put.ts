@@ -10,6 +10,7 @@ function quota(name: string, fallback: number) {
 }
 
 export default defineEventHandler(async (event) => {
+  if (chatPublicAccess()) requireChatOperator(event)
   const session = await getUserSession(event)
   const owner = session.user?.id || session.id
   const chatId = getRouterParam(event, 'chatId')!

@@ -9,6 +9,7 @@ export interface ChatProviderStatus {
   configured: boolean
   models: ChatProviderModel[]
   requiresToken: boolean
+  publicAccess: boolean
   dictation?: boolean
   github?: boolean
 }

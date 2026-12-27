@@ -2,6 +2,37 @@ const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173'
 
+async function verifyGuest(page, input) {
+  const uploads = []
+  page.on('request', request => {
+    if (request.url().includes('/api/upload/')) uploads.push(request.url())
+  })
+  let chooser = false
+  page.on('filechooser', () => { chooser = true })
+  await page.getByLabel('Открыть меню сообщения', { exact: true }).click()
+  const item = page.getByRole('menuitem', { name: /В демо только текст/ })
+  await item.waitFor()
+  assert.ok(await item.isDisabled())
+  await page.keyboard.press('Escape')
+  await input.fill('Текст без вложения')
+  await input.evaluate(el => {
+    const data = new DataTransfer()
+    data.items.add(new File(['test'], 'demo.png', { type: 'image/png' }))
+    el.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData: data, cancelable: true }))
+    for (const type of ['dragover', 'drop']) {
+      const event = new DragEvent(type, { bubbles: true, dataTransfer: data, cancelable: true })
+      el.dispatchEvent(event)
+      if (!event.defaultPrevented) throw new Error(type + ' could open a file')
+    }
+  })
+  assert.equal(await input.inputValue(), 'Текст без вложения')
+  assert.equal(await page.getByText('demo.png', { exact: true }).count(), 0)
+  await input.press('Control+u')
+  await page.waitForTimeout(200)
+  assert.equal(chooser, false)
+  assert.deepEqual(uploads, [])
+}
+
 async function verify(browser, width, colorScheme) {
   const context = await browser.newContext({
     viewport: { width, height: width === 390 ? 844 : 900 },
@@ -53,7 +84,9 @@ async function verify(browser, width, colorScheme) {
     await input.fill('Помоги составить план встречи')
     assert.equal(await input.inputValue(), 'Помоги составить план встречи')
     const settings = await page.request.get(base + '/api/model')
-    assert.equal((await settings.json()).configured, false)
+    const provider = await settings.json()
+    assert.equal(provider.configured, false)
+    if (provider.publicAccess) await verifyGuest(page, input)
     await input.press('Enter')
     await page.getByText('Администратору нужно подключить ИИ-провайдера на сервере.').waitFor()
     await page.getByRole('link', { name: 'Инструкция по подключению' }).waitFor()
