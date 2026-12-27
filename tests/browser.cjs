@@ -106,19 +106,30 @@ async function verify(browser, width, colorScheme) {
   }
 }
 
+async function verifyMissingPage(browser, colorScheme) {
+  const page = await browser.newPage({ colorScheme })
+  try {
+    const response = await page.goto(base + '/audit-missing-route')
+    assert.equal(response.status(), 404)
+    await page.getByRole('heading', { name: 'Страница не найдена', exact: true }).waitFor()
+    await page.locator('html.' + colorScheme).waitFor()
+
+    const preference = colorScheme === 'light' ? 'dark' : 'light'
+    await page.evaluate(theme => localStorage.setItem('b24-chat-color-mode', theme), preference)
+    assert.equal((await page.reload()).status(), 404)
+    await page.locator('html.' + preference).waitFor()
+    await page.getByRole('link', { name: 'На главную', exact: true }).click()
+    await page.waitForURL(base + '/')
+    await page.locator('html.' + preference + ' textarea').first().waitFor()
+  } finally {
+    await page.close()
+  }
+}
+
 async function run() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
   try {
-    const missing = await browser.newPage()
-    try {
-      const response = await missing.goto(base + '/audit-missing-route')
-      assert.equal(response.status(), 404)
-      await missing.getByRole('heading', { name: 'Страница не найдена', exact: true }).waitFor()
-      await missing.getByRole('link', { name: 'На главную', exact: true }).click()
-      await missing.waitForURL(base + '/')
-    } finally {
-      await missing.close()
-    }
+    for (const theme of ['light', 'dark']) await verifyMissingPage(browser, theme)
     for (const width of [390, 1440]) {
       for (const theme of ['light', 'dark']) await verify(browser, width, theme)
     }
