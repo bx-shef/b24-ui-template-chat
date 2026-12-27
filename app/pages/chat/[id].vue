@@ -46,6 +46,7 @@ const input = ref('')
 
 // Последний вид запроса: отказ сервера до сохранения нового вопроса нужно отличать от сбоя повтора
 let lastTrigger = ''
+let pendingRetry: { id: string, saved: boolean } | undefined
 let pendingEdit: { history: typeof messages.value, id: string, text: string } | undefined
 const editDraft = ref<string>()
 
@@ -67,6 +68,7 @@ const { messages, status, error, sendMessage, regenerate, stop, clearError } = u
     })
   }),
   onData: async (dataPart) => {
+    if (dataPart.type === 'data-replaced' && pendingRetry && dataPart.data === pendingRetry.id) pendingRetry.saved = true
     if (dataPart.type === 'data-chat-title') {
       await refreshNuxtData('chats')
       const chatsCache = useNuxtData<{ id: string, label: string }[]>('chats')
@@ -192,18 +194,25 @@ async function saveEdit(message: UIMessage, text: string) {
 
 async function regenerateMessage(message: UIMessage) {
   if (!canSend()) return
+  if (pendingRetry || status.value === 'submitted' || status.value === 'streaming') return
+  const history = messages.value.slice()
+  const last = history[history.length - 1]
+  if (!last) return
+  pendingRetry = { id: message.id, saved: false }
+  queuePaused = true
   try {
-    await $fetch(`/api/chats/${data.value!.id}/messages`, {
-      method: 'DELETE',
-      headers: { [headerName]: csrf, ...operatorHeaders() },
-      body: { messageId: message.id, type: 'regenerate' }
-    })
-  } catch {
-    toast.add({ description: 'Не удалось повторить генерацию.', icon: 'i-bx24-outline-alert', color: 'danger' })
-    return
+    await regenerate({ messageId: message.id, body: { retry: { answer: message.id, last: last.id } } })
+  } finally {
+    const saved = pendingRetry.saved
+    pendingRetry = undefined
+    if (saved) {
+      queuePaused = false
+      sendNext()
+    } else {
+      messages.value = history
+      clearError()
+    }
   }
-
-  regenerate({ messageId: message.id })
 }
 
 function getVote(messageId: string) {
