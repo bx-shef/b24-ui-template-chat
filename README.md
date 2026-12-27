@@ -67,3 +67,28 @@ node .output/server/index.mjs
 - Лимиты вложений в байтах задают `CHAT_UPLOAD_TOTAL_BYTES` для всего хранилища и `CHAT_UPLOAD_OWNER_BYTES` для одного владельца.
 - `CHAT_PUBLIC_ACCESS=1` открывает доступ без кода. До включения ограничьте расходы у провайдера. `CHAT_LIMIT_VISITOR_PER_HOUR` задаёт число ответов на посетителя в час, `CHAT_LIMIT_STAND_PER_DAY` — суточный предел на весь сервер.
 - `CHAT_LIMIT_PROMPT_CHARS` ограничивает длину запроса, `CHAT_LIMIT_CHAT_MESSAGES` — число сообщений в диалоге, `CHAT_LIMIT_OUTPUT_TOKENS` — объём ответа в токенах, `CHAT_LIMIT_MODEL_TIMEOUT_MS` — время ожидания в миллисекундах.
+
+## Деплой в Битрикс24 Вайбкод
+
+Для шаблона `chat` используйте профиль `catalog`. Добавьте его в корневой `vibecode.json`, сохранив другие профили, и закоммитьте файл. GitHub Action читает конфигурацию из HEAD.
+
+```json
+{
+  "catalog": {
+    "runtime": "node24",
+    "directory": "vibe-dist",
+    "start": "node server/index.mjs",
+    "healthPath": "/"
+  }
+}
+```
+
+На Linux с Node.js 24 выполните `npm ci` и `npm run build`. После сборки запустите [подготовку архива](https://github.com/bx-shef/b24-ui/blob/a16038ebf15ab2c271eec98537de028ca9588b64/deploy/templates/prepare-vibecode.sh) командой `bash scripts/prepare-vibecode.sh`, предварительно сохранив скрипт по этому пути. В корень архива попадает содержимое `vibe-dist`. Из корня архива сервер запускается командой `node server/index.mjs` на порту 3000.
+
+[Скопируйте workflow из Starter](https://github.com/bx-shef/b24-ui-template-starter/blob/343b5c5d4dae949ec00beeef75dd35ca901beb8b/docs/VIBECODE.md#пример-workflow-для-каталога) и включите шаг подготовки после сборки. Сначала проверьте упаковку с выключенным `deploy`. Для отправки в приватное приложение Galaxy укажите VIBE_SERVER_ID и передайте VIBE_API_KEY и полный VIBE_ENV_JSON только защищённому шагу публикации. При обновлении укажите версию снимка в `base`.
+
+Настройте на сервере `CHAT_PROVIDER`, `CHAT_API_KEY`, `CHAT_MODEL`, `CHAT_DATA_DIR`, `NUXT_APP_SECRET`, `NUXT_CSURF_ENCRYPT_SECRET`. Для каталога данных требуется постоянное хранилище с правом записи. Храните ключи в секретах приложения, исключите их из клиентской сборки и логов.
+
+После публикации проверьте `/`. Сохраните упаковку `scripts/package-server.mjs`. Убедитесь, что `/api/model` возвращает JSON. С настроенным провайдером отправьте вопрос и проверьте потоковый ответ.
+
+[Быстрый старт](https://vibecode.bitrix24.tech/docs/quickstart) · [Deploy API](https://vibecode.bitrix24.tech/docs/infra/deploy/deploy) · [Секреты приложения](https://vibecode.bitrix24.tech/docs/applications/app-secrets)
