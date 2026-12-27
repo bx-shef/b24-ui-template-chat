@@ -3,6 +3,7 @@ import { ru } from '@bxshefby/b24ui-nuxt/locale'
 import type { NuxtError } from '#app'
 
 defineProps<{ error: NuxtError }>()
+useColorMode()
 useHead({ htmlAttrs: { lang: 'ru' } })
 </script>
 
