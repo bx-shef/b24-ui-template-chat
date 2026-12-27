@@ -141,7 +141,7 @@ async function retryAnswer() {
   // A transport error can occur before the server has stored this question.
   // Reuse its ID and parts instead of regenerating the previous exchange.
   if (lastTrigger === 'submit-message' && last.role === 'user') {
-    await sendMessage({ messageId: last.id, parts: last.parts })
+    await sendMessage()
   } else {
     await regenerate()
   }
