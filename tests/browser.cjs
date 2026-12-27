@@ -120,7 +120,7 @@ async function verifyMissingPage(browser, colorScheme) {
     await page.locator('html.' + preference).waitFor()
     await page.getByRole('link', { name: 'На главную', exact: true }).click()
     await page.waitForURL(base + '/')
-    await page.locator('html.' + preference).waitFor()
+    await page.locator('html.' + preference + ' textarea').first().waitFor()
   } finally {
     await page.close()
   }
