@@ -4,6 +4,8 @@ import type { UIMessage } from 'ai'
 const props = defineProps<{
   message: UIMessage
   text: string
+  draft?: string
+  busy: boolean
 }>()
 
 const emit = defineEmits<{
@@ -11,7 +13,7 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
-const editingText = ref(props.text)
+const editingText = ref(props.draft ?? props.text)
 </script>
 
 <template>
@@ -36,7 +38,7 @@ const editingText = ref(props.text)
       <B24Button
         size="sm"
         label="Сохранить"
-        :disabled="!editingText.trim() || editingText === text"
+        :disabled="busy || !editingText.trim() || editingText === text"
         @click="emit('save', message, editingText)"
       />
     </div>

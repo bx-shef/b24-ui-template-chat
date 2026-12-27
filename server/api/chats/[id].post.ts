@@ -1,7 +1,7 @@
 import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
 import { convertToModelMessages, createUIMessageStream, createUIMessageStreamResponse, generateText, isStepCount, smoothStream, streamText, toUIMessageStream } from 'ai'
 import { getChatDatabase, schema } from '~~/server/utils/chat-database'
-import { and, count, eq } from 'drizzle-orm'
+import { and, count, eq, asc, sql, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 defineRouteMeta({
   openAPI: {
@@ -34,13 +34,14 @@ export default defineEventHandler(async (event) => {
     const trigger = 'trigger' in input ? input.trigger : 'submit-message'
     return { ...input, trigger, message: trigger === 'submit-message' ? input.messages.at(-1) : undefined }
   }, z.object({
+    edit: z.boolean().optional(),
     model: z.string(),
     message: userMessageSchema.optional(),
     trigger: z.enum(['submit-message', 'regenerate-message']),
     webSearch: z.boolean().default(true),
     reasoning: z.boolean().default(true)
   }))
-  const { model, message, trigger, webSearch, reasoning } = await readChatPayload(event, payload)
+  const { edit, model, message, trigger, webSearch, reasoning } = await readChatPayload(event, payload)
 
   const provider = getChatModel(model)
   if (trigger === 'submit-message' && !message) throw createError({ status: 400, message: 'Не указано сообщение.' })
@@ -48,6 +49,27 @@ export default defineEventHandler(async (event) => {
   // Посетитель открытого демо: длина вопроса и разговора, затем число запросов на посетителя и на стенд.
   if (access === 'visitor') {
     if (message) assertPromptFits(message.parts)
+  }
+
+  if (trigger === 'submit-message' && edit && message) {
+    const { id: messageId, parts } = message
+    // Проверяем правку по сохранённой истории и заменяем её продолжение атомарно.
+    await db.transaction(async tx => {
+      const rows = await tx.select({ id: schema.messages.id, role: schema.messages.role })
+        .from(schema.messages)
+        .where(eq(schema.messages.chatId, chat.id))
+        .orderBy(asc(schema.messages.createdAt), sql`rowid`)
+      const index = rows.findIndex(row => row.id === messageId && row.role === 'user')
+      if (index < 0 || !messageId) throw createError({ status: 404, statusText: 'Question not found' })
+      if (access === 'visitor') {
+        assertChatLength(index + 1)
+        consumeChatQuota(event, session.id)
+      }
+      await tx.update(schema.messages).set({ parts }).where(eq(schema.messages.id, messageId))
+      const tail = rows.slice(index + 1).map(row => row.id)
+      if (tail.length) await tx.delete(schema.messages).where(inArray(schema.messages.id, tail))
+    })
+  } else if (access === 'visitor') {
     const [{ total } = { total: 0 }] = await db.select({ total: count() }).from(schema.messages).where(eq(schema.messages.chatId, id))
     assertChatLength(total)
     consumeChatQuota(event, session.id)
@@ -72,7 +94,7 @@ export default defineEventHandler(async (event) => {
     await db.update(schema.chats).set({ title }).where(and(eq(schema.chats.id, id), eq(schema.chats.title, '')))
   }
 
-  if (trigger === 'submit-message' && message) {
+  if (trigger === 'submit-message' && message && !edit) {
     const { id: messageId, parts } = message
 
     const [saved] = await db.insert(schema.messages).values({
