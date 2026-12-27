@@ -162,7 +162,7 @@ test('open demo answers without a code, and limits requests, lengths and provide
   assert.ok(!logs().includes('sk-secret-provider-key'), 'ключ не попадает в журнал сервера')
 })
 
-test('После HTTP 413 можно исправить вопрос и отправить его один раз', { skip: !process.env.CHAT_BROWSER_TESTS }, async t => {
+test('После 413 и 503 повтор сохраняет исправленный вопрос и его идентификатор', { skip: !process.env.CHAT_BROWSER_TESTS }, async t => {
   const { chromium } = createRequire(import.meta.url)('playwright')
   const { origin } = await startDemo(t)
 
@@ -190,11 +190,25 @@ test('После HTTP 413 можно исправить вопрос и отпр
     const field = document.querySelector('textarea')
     return field?.value === text && !field.disabled
   }, long)
+  const retryDraft = page.getByRole('alert').getByRole('button', { name: 'Повторить', exact: true })
+  await retryDraft.waitFor()
   await input.fill('Короткий вопрос')
-  await input.press('Enter')
+  const endpoint = new URL(page.url()).pathname.replace('/chat/', '/api/chats/')
+  let attempted
+  await page.route('**' + endpoint, route => {
+    attempted = route.request().postDataJSON().message
+    return route.fulfill({ status: 503, json: { message: 'Временный сбой' } })
+  }, { times: 1 })
+  await retryDraft.click()
+  await page.getByText('Временный сбой').waitFor()
+  const accepted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith(endpoint))
+  await retryDraft.click()
+  assert.deepEqual((await accepted).postDataJSON().message, attempted)
+  await retryDraft.waitFor({ state: 'hidden' })
   await page.getByText('Ответ модели', { exact: true }).nth(1).waitFor()
-  assert.deepEqual(submissions, ['submit-message', 'submit-message'])
+  assert.deepEqual(submissions, ['submit-message', 'submit-message', 'submit-message'])
   await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
   await page.getByText('Короткий вопрос', { exact: true }).waitFor()
   assert.equal(await page.getByText(long, { exact: true }).count(), 0)
 })
@@ -237,6 +251,7 @@ test('Отказ в правке сохраняет историю, принят
   assert.equal(await page.locator('textarea').first().inputValue(), long)
   assert.deepEqual(await history(), before)
   await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
   await page.getByText('Второй вопрос', { exact: true }).first().waitFor()
   assert.deepEqual(await history(), before)
   await edit.click()
@@ -246,6 +261,7 @@ test('Отказ в правке сохраняет историю, принят
   await (await accepted).finished()
   await page.getByText('Ответ модели', { exact: true }).first().waitFor()
   await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
   await page.getByText('Правка', { exact: true }).first().waitFor()
   const after = await history()
   assert.equal(after.length, 2)
@@ -291,6 +307,7 @@ test('Повтор ответа сохраняет историю при отк�
   await page.getByText('Второй вопрос', { exact: true }).first().waitFor()
   assert.deepEqual(await history(), before)
   await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
   await page.getByText('Второй вопрос', { exact: true }).first().waitFor()
   assert.deepEqual(await history(), before)
 
@@ -303,6 +320,7 @@ test('Повтор ответа сохраняет историю при отк�
   await retry.waitFor()
   assert.equal(await page.getByText('Второй вопрос', { exact: true }).count(), 0)
   await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
   await retry.waitFor()
   const after = await history()
   assert.equal(after.length, 2)

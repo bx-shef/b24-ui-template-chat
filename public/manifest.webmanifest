@@ -1,0 +1,9 @@
+{
+  "name": "Чат с ИИ на Nuxt",
+  "short_name": "Чат с ИИ",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "browser",
+  "theme_color": "#ffffff",
+  "icons": [{ "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }]
+}
