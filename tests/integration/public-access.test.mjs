@@ -22,7 +22,7 @@ function browserSession(origin, forwarded) {
     if (forwarded) headers['x-forwarded-for'] = forwarded
     if (csrf) headers['csrf-token'] = csrf
     if (token) headers.authorization = 'Bearer ' + token
-    if (body) {
+    if (body && !(body instanceof FormData)) {
       headers['content-type'] = 'application/json'
       body = JSON.stringify(body)
     }
@@ -71,7 +71,7 @@ test('open demo answers without a code, and limits requests, lengths and provide
     env: {
       NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port), CHAT_DATA_DIR: dir,
       CHAT_PROVIDER: 'compatible', CHAT_BASE_URL: 'http://127.0.0.1:' + providerPort + '/v1',
-      CHAT_API_KEY: 'sk-secret-provider-key', CHAT_MODEL: 'm', CHAT_PUBLIC_ACCESS: '1',
+      CHAT_API_KEY: 'sk-secret-provider-key', CHAT_MODEL: 'm', CHAT_PUBLIC_ACCESS: '1', CHAT_OPERATOR_TOKEN: 'fixture-operator',
       CHAT_LIMIT_VISITOR_PER_HOUR: '3', CHAT_LIMIT_STAND_PER_DAY: '6', CHAT_LIMIT_PROMPT_CHARS: '50', CHAT_LIMIT_CHAT_MESSAGES: '6'
     }
   })
@@ -108,6 +108,13 @@ test('open demo answers without a code, and limits requests, lengths and provide
   }
 
   const first = await visitor('203.0.113.1')
+  const upload = '/api/upload/' + crypto.randomUUID()
+  const body = new FormData()
+  body.append('files', new File(['demo'], 'example.txt', { type: 'text/plain' }))
+  await first(upload, { method: 'PUT', body, status: 401 })
+  await first(upload, { method: 'PUT', body, token: 'invalid', status: 401 })
+  await first(upload, { method: 'PUT', body, token: 'fixture-operator' })
+
   const { id, response } = await ask(first, 'Вопрос без кода')
   assert.match(response.text, /модели/)
   const chat = (await first('/api/chats/' + id)).json()

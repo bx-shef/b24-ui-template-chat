@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core'
 import type { ChatStatus } from 'ai'
 import type { ChatPromptQueueItem } from '@bxshefby/b24ui-nuxt/components/ChatPrompt.vue'
 
@@ -27,7 +28,16 @@ const files = defineModel<File[]>('files', { default: () => [] })
 // Messages sent during a response wait in a queue where the parent binds `v-model:queue`
 const queue = defineModel<ChatPromptQueueItem[]>('queue')
 
-const { provider } = useModels()
+const { provider, token } = useModels()
+const route = useRoute()
+// Public chat creation accepts only text. Existing chats also accept an operator code.
+const textOnly = computed(() => !provider.value || (provider.value.publicAccess && (!route.params.id || !token.value.trim())))
+
+// Without a file model ChatPrompt ignores files, but the browser could still open a dropped file.
+useEventListener(['dragover', 'drop'], (event: DragEvent) => {
+  if (textOnly.value && event.dataTransfer?.types.includes('Files')) event.preventDefault()
+})
+
 const dictation = ref<'idle' | 'recording' | 'transcribing'>('idle')
 const dictationPreview = ref('')
 const placeholder = computed(() => {
@@ -50,8 +60,8 @@ function appendTranscript(text: string) {
 <template>
   <B24ChatPrompt
     v-model="input"
-    v-model:files="files"
     v-model:queue="queue"
+    :files="textOnly ? undefined : files"
     :accept="FILE_UPLOAD_CONFIG.acceptPattern"
     :status="status"
     :error="error"
@@ -59,6 +69,7 @@ function appendTranscript(text: string) {
     :placeholder="placeholder"
     variant="outline"
     :b24ui="{ base: ['px-1.5', dictation !== 'idle' && 'placeholder:italic'] }"
+    @update:files="files = $event ?? []"
     @submit="emit('submit', $event)"
     @send="emit('send')"
   >
@@ -76,7 +87,7 @@ function appendTranscript(text: string) {
     </template>
 
     <template #footer="{ open }">
-      <ChatPromptMenu :open="open" />
+      <ChatPromptMenu :text-only="textOnly" :open="open" />
 
       <div class="flex items-center gap-1">
         <ModelSelect />
