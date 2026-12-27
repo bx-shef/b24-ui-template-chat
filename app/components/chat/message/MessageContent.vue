@@ -7,6 +7,8 @@ defineProps<{
   message: UIMessage
   streaming: boolean
   editing: boolean
+  editDraft?: string
+  editBusy: boolean
 }>()
 
 const emit = defineEmits<{
@@ -60,6 +62,8 @@ const emit = defineEmits<{
           v-if="editing"
           :message="message"
           :text="part.text"
+          :draft="editDraft"
+          :busy="editBusy"
           @save="(msg, text) => emit('save', msg, text)"
           @cancel="emit('cancelEdit')"
         />

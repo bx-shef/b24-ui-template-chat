@@ -12,9 +12,9 @@ export default defineEventHandler(async (event) => {
 
   const id = getRouterParam(event, 'id', { decode: true })!
 
-  const { messageId, type } = await readValidatedBody(event, z.object({
+  const { messageId } = await readValidatedBody(event, z.object({
     messageId: z.string(),
-    type: z.enum(['edit', 'regenerate'])
+    type: z.literal('regenerate')
   }))
 
   const chat = await db.query.chats.findFirst({
@@ -39,15 +39,11 @@ export default defineEventHandler(async (event) => {
   }
 
   const targetRole = allMessages[targetIndex]!.role
-  if (type === 'edit' && targetRole !== 'user') {
-    throw createError({ status: 400, statusText: 'Can only edit user messages' })
-  }
-  if (type === 'regenerate' && targetRole !== 'assistant') {
+  if (targetRole !== 'assistant') {
     throw createError({ status: 400, statusText: 'Can only regenerate assistant messages' })
   }
 
-  const startIndex = type === 'edit' ? targetIndex + 1 : targetIndex
-  const idsToDelete = allMessages.slice(startIndex).map(m => m.id)
+  const idsToDelete = allMessages.slice(targetIndex).map(m => m.id)
 
   if (idsToDelete.length > 0) {
     await db.delete(schema.messages).where(inArray(schema.messages.id, idsToDelete))
