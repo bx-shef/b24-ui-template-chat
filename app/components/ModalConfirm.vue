@@ -11,6 +11,7 @@ const emit = defineEmits<{ close: [boolean] }>()
   <B24Modal
     :title="title"
     :description="description"
+    :b24ui="{ description: 'mt-2' }"
     :confirm="{
       warning: true,
       actions: [

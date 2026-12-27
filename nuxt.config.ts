@@ -1,4 +1,4 @@
-const title = 'Чат с ИИ · Bitrix24 UI'
+const title = 'Чат с ИИ · Nuxt · Bitrix24 UI'
 const description = 'Чат на Nuxt и компонентах Bitrix24 UI. Задавайте вопросы, прикладывайте файлы и делитесь перепиской.'
 
 export default defineNuxtConfig({

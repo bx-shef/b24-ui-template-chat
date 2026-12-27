@@ -81,6 +81,7 @@ async function verify(browser, width, colorScheme) {
     await page.keyboard.press('Tab')
     assert.ok(await page.evaluate(() => document.activeElement !== document.body))
     const input = page.locator('textarea').first()
+    await page.getByText(/Модель не подключена\. Отправка/).waitFor()
     await input.fill('Помоги составить план встречи')
     assert.equal(await input.inputValue(), 'Помоги составить план встречи')
     const settings = await page.request.get(base + '/api/model')
