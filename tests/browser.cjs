@@ -59,6 +59,12 @@ async function verify(browser, width, colorScheme) {
       })
     }
     await visit('/')
+    const air = await page.locator('.chat-suggestions .ui-btn').first().evaluate((button) => {
+      const style = getComputedStyle(button)
+      return [style.getPropertyValue('--ui-btn-color').trim(), style.getPropertyValue('--ui-color-design-outline-na-content').trim()]
+    })
+    assert.ok(air[1])
+    assert.equal(air[0], air[1], 'Подсказки используют цвет текста Air без локальной перекраски')
     if (width === 390 && colorScheme === 'light') {
       const collections = {
         lucide: ['cloud-sun', 'cloud-rain', 'cloud-fog', 'droplets', 'wind'],
