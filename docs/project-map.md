@@ -6,7 +6,7 @@
 
 Чат с потоковыми ответами и историей диалогов. Введите вопрос на стартовом экране. Проверьте доступность отправки. На локальной сборке с настроенной моделью отправьте вопрос, дождитесь ответа и откройте переписку из истории после перезагрузки.
 
-[Публичное демо](https://chat.templates.bx-shef.by/) · [Браузерная проверка](../tests/browser.cjs)
+[Оригинал Nuxt UI для сравнения](https://github.com/nuxt-ui-templates/chat/tree/5ea0394a891e1f467e0664b2373187ae432a2a32) · [Публичное демо](https://chat.templates.bx-shef.by/) · [Браузерная проверка](../tests/browser.cjs)
 
 ## Архитектура и зависимости
 
@@ -36,7 +36,7 @@ npm run test:integration
 
 Создайте ветку от актуальной `main`. Следуйте [правилам проекта](../AGENTS.md), приложите результаты проверки к PR. После ревью и успешного CI изменения попадают в `main`.
 
-[Template images](https://github.com/bx-shef/b24-ui/actions/workflows/template-images.yml) собирает демо из `main` по [каталогу](https://github.com/bx-shef/b24-ui/blob/main/docs/content/templates.yml). В [манифесте стенда](https://chat.templates.bx-shef.by/template-build.json) сравните `sourceSha` с [последним коммитом](https://github.com/bx-shef/b24-ui-template-chat/commits/main/). Поле `runId` указывает на запуск сборки в b24-ui. При расхождении проверьте [порядок выкладки](https://github.com/bx-shef/b24-ui/blob/main/deploy/templates/README.md). Обновлять SHA вручную не требуется.
+[Template images](https://github.com/bx-shef/b24-ui/actions/workflows/template-images.yml) собирает демо из `main` по [каталогу](https://github.com/bx-shef/b24-ui/blob/main/docs/content/templates.yml). Сборка заменяет [локальную заготовку](../template-build.json). В [манифесте стенда](https://chat.templates.bx-shef.by/template-build.json) сравните `sourceSha` с [последним коммитом](https://github.com/bx-shef/b24-ui-template-chat/commits/main/). Поле `runId` указывает на запуск сборки в b24-ui. При расхождении проверьте [порядок выкладки](https://github.com/bx-shef/b24-ui/blob/main/deploy/templates/README.md). Обновлять SHA вручную не требуется.
 
 ## Открытые задачи
 

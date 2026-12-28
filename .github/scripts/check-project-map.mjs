@@ -25,6 +25,6 @@ for (const name of ['@bxshefby/b24ui-nuxt', '@bxshefby/icons-json']) {
 }
 const date = map.match(/Последняя сверка — (\d{4}-\d{2}-\d{2})\./)?.[1]
 assert.ok(date && new Date(date).toISOString().startsWith(date), 'Missing review date')
-if (Date.now() - Date.parse(date) > 15 * 86400000) {
+if (Date.parse(new Date().toISOString().slice(0, 10)) - Date.parse(date) > 14 * 86400000) {
   console.warn('::warning file=docs/project-map.md::Карта проекта требует повторной сверки')
 }
