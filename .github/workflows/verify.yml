@@ -24,6 +24,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - run: node .github/scripts/check-project-map.mjs
       - run: npm ci
       - name: Проверить установленные версии и рекомендации безопасности
         run: |
