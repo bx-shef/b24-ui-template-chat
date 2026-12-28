@@ -20,10 +20,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
           cache: npm
+      - run: node .github/scripts/check-project-map.mjs
       - run: npm ci
       - name: Проверить установленные версии и рекомендации безопасности
         run: |
