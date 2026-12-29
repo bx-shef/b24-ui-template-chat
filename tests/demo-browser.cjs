@@ -104,10 +104,17 @@ async function verify(browser, width, scheme) {
       await page.getByRole('button', { name: 'Повторить пример' }).click()
       await page.getByText('Повторный расчёт — Завершено').waitFor()
       await page.getByRole('button', { name: 'Вложения', exact: true }).click()
-      await page.locator('input[type=file]').setInputFiles({ name: 'demo.txt', mimeType: 'text/plain', buffer: Buffer.from('Учебное вложение') })
+      await page.locator('input[type=file]').setInputFiles([
+        { name: 'demo.txt', mimeType: 'text/plain', buffer: Buffer.from('Учебное вложение') },
+        { name: 'second.txt', mimeType: 'text/plain', buffer: Buffer.from('Второе вложение') },
+        { name: 'empty.png', mimeType: 'image/png', buffer: Buffer.alloc(0) }
+      ])
       await page.getByRole('button', { name: 'Отправить учебное сообщение' }).click()
       await page.getByRole('button', { name: 'Вложения', exact: true }).click()
       await page.getByLabel('Отправленные вложения').getByText('demo.txt').waitFor()
+      const attachments = page.getByLabel('Отправленные вложения')
+      await attachments.getByText('second.txt').waitFor()
+      assert.equal(await attachments.getByText('empty.png').count(), 0)
       await page.getByRole('button', { name: 'Звук и голос', exact: true }).click()
       assert.equal(await page.locator('audio').evaluate(async audio => { await audio.play(); audio.pause(); return audio.error }), null)
       await page.getByRole('button', { name: 'Записать с микрофона' }).click()

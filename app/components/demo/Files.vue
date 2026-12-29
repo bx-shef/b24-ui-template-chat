@@ -39,6 +39,6 @@ function send() {
     <div class="mt-3 grid gap-2">
       <B24ChatAttachment v-for="entry in files" :key="entry.id" :name="entry.file.name" :status="entry.status" removable @remove="files = files.filter(item => item.id !== entry.id)" />
     </div>
-    <B24Button class="mt-3" label="Отправить учебное сообщение" :disabled="busy || !files.some(item => item.status === 'idle')" @click="send" />
+    <B24Button class="mt-3" label="Отправить учебное сообщение" :disabled="busy || files.some(item => item.status === 'uploading') || !files.some(item => item.status === 'idle')" @click="send" />
   </B24Card>
 </template>
