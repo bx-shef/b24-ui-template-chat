@@ -1,3 +1,5 @@
+import fixtures from "./widgets.json"
+
 export const demoCatalog = {
   kpi: 'Сводка показателей',
   table: 'Таблица сделок',
@@ -32,4 +34,15 @@ export type DemoScenario = keyof typeof demoCatalog
 
 export function isDemoScenario(value: string): value is DemoScenario {
   return Object.hasOwn(demoCatalog, value)
+}
+
+export const demoChanges = [
+  { title: 'Позвонить клиенту', before: 'Запланировано', after: 'В работе' },
+  { title: 'Подготовить предложение', before: 'пятница', after: 'четверг' }
+] as const
+
+export type WidgetKind = keyof typeof fixtures
+
+export function isWidgetKind(value: unknown): value is WidgetKind {
+  return typeof value === 'string' && Object.hasOwn(fixtures, value)
 }

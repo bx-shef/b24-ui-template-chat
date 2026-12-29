@@ -6,7 +6,7 @@ interface BookingItem extends Record<string, unknown> {
 
 const props = defineProps<{ data: { date?: string, waitlist?: unknown, more?: boolean, items?: unknown } }>()
 
-const VISITS: Record<string, [string, string]> = { visited: ['пришёл', 'text-[#136e6b]'], notVisited: ['не пришёл', 'text-[#a3283a]'] }
+const VISITS: Record<string, [string, string]> = { visited: ['пришёл', 'text-(--ui-color-design-tinted-success-content)'], notVisited: ['не пришёл', 'text-(--ui-color-design-tinted-alert-content)'] }
 
 const more = computed(() => props.data.more === true || (Array.isArray(props.data.items) && props.data.items.length > 20))
 const items = computed(() => listOf<BookingItem>(props.data.items, 20)
@@ -45,11 +45,11 @@ function title(item: BookingItem): string {
             <span v-if="bookingClient(item).name && (textOf(item.service) || textOf(item.name))">{{ textOf(item.service).slice(0, 80) || textOf(item.name).slice(0, 80) }}</span>
             <span v-if="bookingClient(item).phone">{{ bookingClient(item).phone }}</span>
             <span v-if="bookingClient(item).more">+{{ bookingClient(item).more }}</span>
-            <span v-if="bookingClient(item).truncated" class="text-[#a0610a]">не все клиенты прочитаны</span>
-            <span v-if="bookingClient(item).hidden" class="text-[#a0610a]">клиент недоступен</span>
-            <span v-if="bookingClient(item).error" class="text-[#a0610a]">клиент не прочитан</span>
-            <span v-if="item.confirmed === true" class="text-[#136e6b]">подтверждена</span>
-            <span v-if="item.confirmed === false" class="text-[#a0610a]">не подтверждена</span>
+            <span v-if="bookingClient(item).truncated" class="text-(--ui-color-design-tinted-warning-content)">не все клиенты прочитаны</span>
+            <span v-if="bookingClient(item).hidden" class="text-(--ui-color-design-tinted-warning-content)">клиент недоступен</span>
+            <span v-if="bookingClient(item).error" class="text-(--ui-color-design-tinted-warning-content)">клиент не прочитан</span>
+            <span v-if="item.confirmed === true" class="text-(--ui-color-design-tinted-success-content)">подтверждена</span>
+            <span v-if="item.confirmed === false" class="text-(--ui-color-design-tinted-warning-content)">не подтверждена</span>
             <span v-if="Object.hasOwn(VISITS, String(item.visit))" :class="VISITS[String(item.visit)]![1]">{{ VISITS[String(item.visit)]![0] }}</span>
             <a v-if="recordPath(item.entityTypeId, item.entityId)" :href="portalHref(recordPath(item.entityTypeId, item.entityId))" target="_top" rel="noopener" class="text-(--ui-color-accent-main-link) hover:underline">карточка CRM</a>
           </p>

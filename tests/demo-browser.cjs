@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const { chromium } = require('playwright')
 const base = process.env.TEST_BASE_URL || 'http://127.0.0.1:4173'
 const widgets = Object.keys(require('../shared/demo/widgets.json'))
+assert.equal(widgets.length, 21)
 
 async function verify(browser, width, scheme) {
   const context = await browser.newContext({ viewport: { width, height: 844 }, colorScheme: scheme, permissions: ['clipboard-read', 'clipboard-write', 'microphone'] })
@@ -33,6 +34,12 @@ async function verify(browser, width, scheme) {
       await scenario(kind)
       const widget = page.locator('[data-widget="' + kind + '"]')
       await widget.waitFor()
+      if (kind === 'birthday') {
+        const greeting = widget.getByLabel('Текст поздравления')
+        const before = await greeting.inputValue()
+        await widget.getByRole('button', { name: /Сгенерировать/ }).click()
+        assert.notEqual(await greeting.inputValue(), before)
+      }
       if (kind === 'record') assert.match(await widget.getByRole('link').getAttribute('href'), /^\/demo\/record\?path=/)
       if (kind === 'freeslots') {
         await widget.getByRole('button', { name: /Записать на 09/ }).click()
@@ -70,11 +77,25 @@ async function verify(browser, width, scheme) {
       await page.getByText('Пропустил уточнение. Использую текущий месяц.').waitFor()
       await scenario('question')
       await page.getByText('За какой период показать итоги?').waitFor()
-      await page.clock.runFor(46_000)
+      await page.clock.runFor(30_000)
+      await clear.click()
+      await page.getByLabel('Поиск учебных бесед').fill('Уточняющий вопрос')
+      await page.getByRole('button', { name: 'Уточняющий вопрос', exact: true }).first().click()
+      await page.clock.runFor(16_000)
       await page.getByText('Время истекло. Изменений нет.').waitFor()
       await scenario('approval')
+      const decisions = []
+      await page.route('**/api/demo/stream', async (route) => {
+        decisions.push(route.request().postDataJSON().decision)
+        if (decisions.length === 1) return route.fulfill({ status: 503, body: 'demo offline' })
+        await route.continue()
+      })
       await page.getByRole('button', { name: 'Отменить пакет' }).click()
+      await page.getByRole('button', { name: 'Повторить пример' }).click()
       await page.getByText('Действия отменены.', { exact: true }).waitFor()
+      assert.deepEqual(decisions, ['decline', 'decline'])
+      assert.equal(await page.getByText('Отменить учебные действия', { exact: true }).count(), 1)
+      await page.unroute('**/api/demo/stream')
       await clear.click()
       await select.selectOption('progress')
       await submit.click()
@@ -85,6 +106,7 @@ async function verify(browser, width, scheme) {
       await page.getByRole('button', { name: 'Вложения', exact: true }).click()
       await page.locator('input[type=file]').setInputFiles({ name: 'demo.txt', mimeType: 'text/plain', buffer: Buffer.from('Учебное вложение') })
       await page.getByRole('button', { name: 'Отправить учебное сообщение' }).click()
+      await page.getByRole('button', { name: 'Вложения', exact: true }).click()
       await page.getByLabel('Отправленные вложения').getByText('demo.txt').waitFor()
       await page.getByRole('button', { name: 'Звук и голос', exact: true }).click()
       assert.equal(await page.locator('audio').evaluate(async audio => { await audio.play(); audio.pause(); return audio.error }), null)

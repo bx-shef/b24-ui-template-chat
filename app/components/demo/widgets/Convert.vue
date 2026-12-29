@@ -47,7 +47,7 @@ const points = computed(() => {
       <div class="flex flex-wrap gap-2">
         <DemoCopyButton v-if="plain" :text="plain" label="Копировать" title="Итог числом — для Excel и счёта" />
         <B24Button label="Вставить в сообщение" color="air-secondary-no-accent" size="sm" title="Вставит строку в поле — можно изменить" @click="ask(line)" />
-        <B24Button label="Курс на другую дату" color="air-secondary-no-accent" size="sm" @click="ask(`Сколько ${sum} ${from} в ${to} по курсу на другую дату: укажите дату`)" />
+        <B24Button label="Вставить вопрос о курсе на другую дату" color="air-secondary-no-accent" size="sm" @click="ask(`Сколько ${sum} ${from} в ${to} по курсу на другую дату: укажите дату`)" />
       </div>
     </div>
   </B24Card>

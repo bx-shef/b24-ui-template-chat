@@ -1,7 +1,8 @@
 <script setup lang="ts">
 type Attachment = { id: string, file: File, status: 'uploading' | 'idle' | 'error' }
 const files = ref<Attachment[]>([])
-const sent = ref<File[]>([])
+defineProps<{ busy: boolean }>()
+const emit = defineEmits<{ send: [names: string[]] }>()
 
 async function selectFiles(event: Event) {
   const input = event.target as HTMLInputElement
@@ -23,7 +24,7 @@ async function selectFiles(event: Event) {
 }
 
 function send() {
-  sent.value = files.value.filter(item => item.status === 'idle').map(item => item.file)
+  emit('send', files.value.filter(item => item.status === 'idle').map(item => item.file.name.slice(0, 255)))
   files.value = files.value.filter(item => item.status !== 'idle')
 }
 </script>
@@ -36,12 +37,8 @@ function send() {
       <input type="file" multiple :disabled="files.length >= 5" @change="selectFiles">
     </label>
     <div class="mt-3 grid gap-2">
-      <B24ChatAttachment v-for="entry in files" :key="entry.id" :file="entry.file" :status="entry.status" removable @remove="files = files.filter(item => item.id !== entry.id)" />
+      <B24ChatAttachment v-for="entry in files" :key="entry.id" :name="entry.file.name" :status="entry.status" removable @remove="files = files.filter(item => item.id !== entry.id)" />
     </div>
-    <B24Button class="mt-3" label="Отправить учебное сообщение" :disabled="!files.some(item => item.status === 'idle')" @click="send" />
-    <div v-if="sent.length" class="mt-3 grid gap-2" aria-label="Отправленные вложения">
-      <p>Сообщение с вложениями</p>
-      <B24ChatAttachment v-for="(file, index) in sent" :key="index" :file="file" />
-    </div>
+    <B24Button class="mt-3" label="Отправить учебное сообщение" :disabled="busy || !files.some(item => item.status === 'idle')" @click="send" />
   </B24Card>
 </template>

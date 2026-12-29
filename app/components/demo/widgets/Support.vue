@@ -22,9 +22,9 @@ const head = computed(() => {
 })
 
 const TONE: Record<string, string> = {
-  breach: 'bg-[#fdecee] text-[#a3283a] dark:bg-[#43202a] dark:text-[#ffb3bf]',
-  risk: 'bg-[#fff3df] text-[#a0610a] dark:bg-[#4a3410] dark:text-[#ffd48a]',
-  ok: 'bg-[#e5f6f5] text-[#136e6b] dark:bg-[#173a3b] dark:text-[#8ef0e6]'
+  breach: 'bg-(--ui-color-design-tinted-alert-bg) text-(--ui-color-design-tinted-alert-content)',
+  risk: 'bg-(--ui-color-design-tinted-warning-bg) text-(--ui-color-design-tinted-warning-content)',
+  ok: 'bg-(--ui-color-design-tinted-success-bg) text-(--ui-color-design-tinted-success-content)'
 }
 
 function href(item: SupportItem): string {

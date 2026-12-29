@@ -44,18 +44,6 @@ function spark(item: KpiItem): string {
   return values.map((v, i) => `${Math.round(i / (values.length - 1) * 100)},${22 - Math.round((v - min) / span * 20)}`).join(' ')
 }
 
-// Плитки по кругу в цветах «Василька»: василёк, светлый василёк, бирюзовая, серо-голубая. Классы целиком — Tailwind собирает только такие.
-const TONES = [
-  { root: '!bg-[#e9effd] dark:!bg-[#1f2c52] !border-l-[#4f7be8]', value: '!text-[#2a4fb8] dark:!text-[#aebfff]' },
-  { root: '!bg-[#e8f2fe] dark:!bg-[#1f3354] !border-l-[#6fa8f4]', value: '!text-[#1a5fae] dark:!text-[#9cc9ff]' },
-  { root: '!bg-[#e5f6f5] dark:!bg-[#173a3b] !border-l-[#1e9e9a]', value: '!text-[#136e6b] dark:!text-[#8ef0e6]' },
-  { root: '!bg-[#eef0f6] dark:!bg-[#2a3042] !border-l-[#7c88a8]', value: '!text-[#3e4a68] dark:!text-[#c3cce2]' }
-]
-
-function tone(index: number) {
-  const item = TONES[index % TONES.length]!
-  return { root: `${item.root} !border-y-0 !border-r-0 !border-l-4 shadow-none`, value: `${item.value} !text-[22px]` }
-}
 </script>
 
 <template>
@@ -81,7 +69,6 @@ function tone(index: number) {
           :hint="textOf(item.hint)"
           :trend="item.trend === 'up' || item.trend === 'down' ? item.trend : undefined"
           size="md"
-          :b24ui="tone(index)"
         />
         <svg v-if="spark(item)" viewBox="0 0 100 24" width="100%" height="24" preserveAspectRatio="none" class="mt-1 text-(--chat-accent-2)" role="img" aria-label="Динамика">
           <polyline :points="spark(item)" fill="none" stroke="currentColor" stroke-width="1.5" vector-effect="non-scaling-stroke" />

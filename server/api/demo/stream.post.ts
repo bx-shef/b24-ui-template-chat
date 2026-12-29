@@ -2,8 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { createError, defineEventHandler } from 'nuxt/server'
 import { createUIMessageStream, createUIMessageStreamResponse } from 'ai'
 import { z } from 'zod'
-import { demoCatalog, isDemoScenario } from '#shared/demo/catalog'
-import fixtures from '#shared/demo/widgets.json'
+import { demoCatalog, demoChanges, isDemoScenario, isWidgetKind } from '#shared/demo/catalog'
 import { createWriteQuota } from '../../utils/writeQuota'
 
 const takeStream = createWriteQuota(240, 1800)
@@ -52,7 +51,7 @@ export default defineEventHandler(async (event) => {
         step('retry', 'Повторный расчёт', 'Завершено')
       }
       if (scenario === 'approval' && decision) {
-        const records = ['Позвонить клиенту', 'Подготовить предложение']
+        const records = demoChanges.map(change => change.title)
         for (const [index, title] of records.entries()) {
           if (decision === 'approve') {
             step('record-' + index, title, 'Выполняется')
@@ -90,8 +89,18 @@ export default defineEventHandler(async (event) => {
       if (decision === 'answer' && note?.trim()) {
         writer.write({ type: 'data-demo-note', data: { text: note.trim() } })
       }
-      if (Object.hasOwn(fixtures, scenario)) {
-        writer.write({ type: 'data-demo-widget', data: { kind: scenario, value: empty ? null : fixtures[scenario as keyof typeof fixtures] } })
+      if (!decision && (scenario === 'question' || scenario === 'approval')) {
+        const toolCallId = crypto.randomUUID()
+        writer.write({
+          type: 'tool-input-available', toolCallId, toolName: scenario,
+          input: scenario === 'approval' ? { changes: demoChanges } : { periods: ['Ноябрь', 'Декабрь'] }
+        })
+        if (scenario === 'approval') {
+          writer.write({ type: 'tool-approval-request', toolCallId, approvalId: crypto.randomUUID() })
+        }
+      }
+      if (isWidgetKind(scenario)) {
+        writer.write({ type: 'data-demo-widget', data: { kind: scenario, empty: !!empty } })
       }
       writer.write({ type: 'finish' })
     }

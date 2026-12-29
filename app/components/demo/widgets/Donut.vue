@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const props = defineProps<{ data: { title?: string, unit?: string, items?: unknown } }>()
 
-const COLORS = ['#4f7be8', '#1e9e9a', '#e88a00', '#d14b5f', '#7c88a8', '#2f86e0']
+const COLORS = Array.from({ length: 6 }, (_, i) => `var(--b24ui-chart-${i + 1})`)
 
 const model = computed(() => donutModel(props.data))
 

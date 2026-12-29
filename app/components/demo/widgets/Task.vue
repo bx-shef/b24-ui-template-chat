@@ -38,7 +38,7 @@ const done = computed(() => checklist.value.filter(item => item.done === true).l
         </p>
         <ul class="grid gap-1">
           <li v-for="(item, index) in checklist" :key="index" class="flex items-start gap-2">
-            <span class="shrink-0" :class="item.done === true ? 'text-[#1e9e9a]' : 'text-(--chat-muted)'">{{ item.done === true ? '☑' : '☐' }}</span>
+            <span class="shrink-0" :class="item.done === true ? 'text-(--ui-color-design-tinted-success-content)' : 'text-(--chat-muted)'">{{ item.done === true ? '☑' : '☐' }}</span>
             <span :class="item.done === true ? 'text-(--chat-muted) line-through' : ''">{{ textOf(item.label).slice(0, 160) }}</span>
           </li>
         </ul>

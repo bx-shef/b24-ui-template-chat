@@ -30,10 +30,10 @@ const model = computed(() => funnelModel(props.data))
       <p v-if="model.sum" class="mt-1 font-medium">
         {{ model.sum }}
       </p>
-      <div v-if="model.won.length" class="flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-[#e5f6f5] px-3 py-2 text-[#136e6b] dark:bg-[#173a3b] dark:text-[#8ef0e6]">
+      <div v-if="model.won.length" class="flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-(--ui-color-design-tinted-success-bg) px-3 py-2 text-(--ui-color-design-tinted-success-content)">
         <span v-for="(item, index) in model.won" :key="index">{{ item.label }} <b class="tabular-nums">{{ item.value }}</b></span>
       </div>
-      <div v-if="model.lost.length" class="flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-[#fdecee] px-3 py-2 text-[#a3283a] dark:bg-[#43202a] dark:text-[#ffb3bf]">
+      <div v-if="model.lost.length" class="flex flex-wrap gap-x-4 gap-y-1 rounded-md bg-(--ui-color-design-tinted-alert-bg) px-3 py-2 text-(--ui-color-design-tinted-alert-content)">
         <span v-for="(item, index) in model.lost" :key="index">{{ item.label }} <b class="tabular-nums">{{ item.value }}</b></span>
       </div>
     </div>

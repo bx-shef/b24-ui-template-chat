@@ -26,7 +26,7 @@ const copy = computed(() => `${subject.value}\n\n${body.value}`.trim())
         {{ body }}
       </p>
       <div class="flex flex-wrap gap-2">
-        <B24Button v-if="bound" label="Сохранить черновиком" color="air-primary" size="sm" @click="ask(`Сохрани это письмо черновиком в записи: тема «${subject}»`)" />
+        <B24Button v-if="bound" label="Вставить запрос на сохранение" color="air-primary" size="sm" @click="ask(`Сохрани это письмо черновиком в записи: тема «${subject}»`)" />
         <DemoCopyButton :text="copy" label="Копировать письмо" />
       </div>
     </div>

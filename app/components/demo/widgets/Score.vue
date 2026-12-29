@@ -10,9 +10,9 @@ const zone = computed(() => scoreZone(share.value))
 const criteria = computed(() => listOf<{ label?: unknown, passed?: unknown, note?: unknown }>(props.data.criteria, 20))
 
 const TONE = {
-  bad: { text: 'text-[#a3283a] dark:text-[#ffb3bf]', fill: 'bg-[#d14b5f]' },
-  mid: { text: 'text-[#a0610a] dark:text-[#ffd48a]', fill: 'bg-[#e88a00]' },
-  good: { text: 'text-[#136e6b] dark:text-[#8ef0e6]', fill: 'bg-[#1e9e9a]' }
+  bad: { text: 'text-(--ui-color-design-tinted-alert-content)', fill: 'bg-(--ui-color-accent-main-alert)' },
+  mid: { text: 'text-(--ui-color-design-tinted-warning-content)', fill: 'bg-(--ui-color-accent-main-warning)' },
+  good: { text: 'text-(--ui-color-design-tinted-success-content)', fill: 'bg-(--ui-color-accent-main-success)' }
 } as const
 </script>
 
@@ -43,7 +43,7 @@ const TONE = {
       </p>
       <ul v-if="criteria.length" class="grid gap-1.5">
         <li v-for="(item, index) in criteria" :key="index" class="flex items-start gap-2">
-          <span class="mt-0.5 shrink-0 font-semibold" :class="item.passed === true ? 'text-[#1e9e9a]' : 'text-[#d14b5f]'" :aria-label="item.passed === true ? 'выполнено' : 'не выполнено'">{{ item.passed === true ? '✓' : '✗' }}</span>
+          <span class="mt-0.5 shrink-0 font-semibold" :class="item.passed === true ? 'text-(--ui-color-design-tinted-success-content)' : 'text-(--ui-color-design-tinted-alert-content)'" :aria-label="item.passed === true ? 'выполнено' : 'не выполнено'">{{ item.passed === true ? '✓' : '✗' }}</span>
           <div class="min-w-0">
             <span>{{ textOf(item.label).slice(0, 120) }}</span>
             <p v-if="textOf(item.note)" class="text-xs text-(--chat-muted)">
