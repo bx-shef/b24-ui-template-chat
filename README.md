@@ -1,8 +1,8 @@
 [Карта проекта](docs/project-map.md)
 
-# Chat · Битрикс24 UI
+# Chat · Bitrix24 UI
 
-Чат с ИИ на Nuxt и Битрикс24 UI — шаблон для команд, которым нужен свой чат с потоковыми ответами, историей диалогов и подключением модели на сервере.
+Чат с ИИ на Nuxt и Bitrix24 UI — шаблон для команд, которым нужен свой чат с потоковыми ответами, историей диалогов и подключением модели на сервере.
 
 [![Chat — готовый шаблон приложения](screenshots/readme-cover.webp)](https://chat.templates.bx-shef.by/)
 
@@ -58,7 +58,7 @@ npm run test:integration
 node .output/server/index.mjs
 ```
 
-[Chat Vue](https://chat-vue.templates.bx-shef.by/) · [Библиотека Битрикс24 UI](https://github.com/bx-shef/b24-ui) · [JS SDK](https://github.com/bx-shef/b24-js-sdk) · [Иконки](https://github.com/bx-shef/b24-icons)
+[Chat Vue](https://chat-vue.templates.bx-shef.by/) · [Библиотека Bitrix24 UI](https://github.com/bx-shef/b24-ui) · [JS SDK](https://github.com/bx-shef/b24-js-sdk) · [Иконки](https://github.com/bx-shef/b24-icons)
 
 Создание диалогов в открытом демо ограничено 40 на посетителя и 600 на стенд за час. Лимит генерации отдельный. Счётчик действует на один серверный процесс и сбрасывается при перезапуске. При превышении API возвращает HTTP 429 с Retry-After.
 
