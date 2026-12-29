@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useChat } from '@ai-sdk/vue'
-import { DefaultChatTransport } from 'ai'
+import { APICallError, DefaultChatTransport } from 'ai'
 import type { UIMessage } from 'ai'
 import type { ChatPromptQueueItem } from '@bxshefby/b24ui-nuxt/components/ChatPrompt.vue'
 
@@ -46,6 +46,9 @@ const input = ref('')
 
 // Последний вид запроса: отказ сервера до сохранения нового вопроса нужно отличать от сбоя повтора
 let lastTrigger = ''
+let pendingRetry: { id: string, saved: boolean } | undefined
+let pendingEdit: { history: typeof messages.value, id: string, text: string } | undefined
+const editDraft = ref<string>()
 
 const { messages, status, error, sendMessage, regenerate, stop, clearError } = useChat({
   id: data.value?.id,
@@ -65,6 +68,7 @@ const { messages, status, error, sendMessage, regenerate, stop, clearError } = u
     })
   }),
   onData: async (dataPart) => {
+    if (dataPart.type === 'data-replaced' && pendingRetry && dataPart.data === pendingRetry.id) pendingRetry.saved = true
     if (dataPart.type === 'data-chat-title') {
       await refreshNuxtData('chats')
       const chatsCache = useNuxtData<{ id: string, label: string }[]>('chats')
@@ -73,43 +77,82 @@ const { messages, status, error, sendMessage, regenerate, stop, clearError } = u
         title.value = updated.label
       }
     }
-  },
-  onError(error) {
-    let message = error.message
-    // Тело отказа сервера (лимит, длина, доступ) — JSON с полем message: запрос отклонён до сохранения вопроса
-    let rejected = false
-    if (typeof message === 'string' && message[0] === '{') {
-      try {
-        message = JSON.parse(message).message || message
-        rejected = true
-      } catch {
-        // keep original message on malformed JSON
-      }
-    }
-
-    toast.add({
-      description: message,
-      icon: 'i-bx24-outline-alert',
-      color: 'danger',
-      duration: 0
-    })
-
-    // Отклонённый вопрос на сервере не сохранён: «Повторить» ответило бы на прежний вопрос, а поле ввода заблокировано.
-    // Возвращаем текст в поле и снимаем ошибку, чтобы вопрос можно было поправить или отправить позже.
-    const last = messages.value.at(-1) as UIMessage | undefined
-    if (rejected && lastTrigger === 'submit-message' && last?.role === 'user') {
-      input.value = last.parts.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n')
-      messages.value = messages.value.slice(0, -1)
-      clearError()
-    }
   }
 })
 
-async function handleSubmit(e: Event) {
-  e.preventDefault()
+// AI SDK устанавливает статус error только после вызова onError.
+// В этот момент clearError уже может вернуть поле в состояние ready.
+let queuePaused = false
+const failure = ref<{ description: string, restore: string, retry: 'draft' | 'answer' | null }>()
+function restoreQuestion() {
+  if (!failure.value?.restore) return
+  input.value = [input.value, failure.value.restore].filter(Boolean).join('\n')
+  failure.value = undefined
+}
+
+watch(error, (cause) => {
+  if (!cause) return
+  const http = APICallError.isInstance(cause) ? cause : undefined
+  let description = cause.message
+  if (http?.responseBody) {
+    try {
+      const body = JSON.parse(http.responseBody)
+      if (typeof body?.message === 'string') description = body.message
+    } catch {
+      // Ответ прокси может быть обычным текстом.
+    }
+  }
+
+  const last = messages.value.at(-1) as UIMessage | undefined
+  let restore = ''
+  let retry: 'draft' | 'answer' | null = pendingRetry || pendingEdit ? null : 'answer'
+  if (pendingEdit && http) {
+    messages.value = pendingEdit.history
+    editDraft.value = pendingEdit.text
+    editingMessageId.value = pendingEdit.id
+    pendingEdit = undefined
+    queuePaused = true
+    clearError()
+  } else if (http?.statusCode && http.statusCode >= 400 && http.statusCode < 500
+    && lastTrigger === 'submit-message' && last?.role === 'user') {
+    const text = last.parts.flatMap(part => part.type === 'text' ? [part.text] : []).join('\n')
+    if (input.value || files.value.length) restore = text
+    else {
+      input.value = text
+      retry = 'draft'
+    }
+    messages.value = messages.value.slice(0, -1)
+    queuePaused = true
+    clearError()
+  }
+
+  failure.value = {
+    description: /[а-яё]/i.test(description) ? description : 'Не удалось получить ответ. Попробуйте ещё раз.',
+    restore,
+    retry: restore ? null : retry
+  }
+})
+
+async function retryAnswer() {
+  if (status.value === 'submitted' || status.value === 'streaming' || pendingRetry || pendingEdit) return
+  if (!canSend()) return
+  const last = messages.value.at(-1)
+  if (!last) return
+  // A transport error can occur before the server has stored this question.
+  // Reuse its ID and parts instead of regenerating the previous exchange.
+  if (lastTrigger === 'submit-message' && last.role === 'user') {
+    await sendMessage()
+  } else {
+    await regenerate()
+  }
+}
+
+async function handleSubmit(e?: Event) {
+  e?.preventDefault()
   if (!canSend()) return
   if ((input.value.trim() || uploadedFiles.value.length) && !uploading.value) {
     const files = uploadedFiles.value.length > 0 ? uploadedFiles.value : undefined
+    queuePaused = false
     sendMessage(input.value.trim() ? { text: input.value, files } : { files: files! })
     input.value = ''
     clearFiles()
@@ -132,7 +175,8 @@ function sendNext() {
 
 // Also runs when the files of the next queued message finish uploading
 watch([status, () => isQueuedUploading(queue.value[0]?.files)], () => {
-  if (status.value === 'ready') {
+  if (status.value === 'submitted' || status.value === 'streaming') failure.value = undefined
+  if (status.value === 'ready' && !queuePaused) {
     sendNext()
   }
 })
@@ -142,6 +186,7 @@ function onSend() {
   if (status.value === 'submitted' || status.value === 'streaming') {
     stop()
   } else {
+    queuePaused = false
     sendNext()
   }
 }
@@ -151,40 +196,44 @@ const editingMessageId = ref<string | null>(null)
 function startEdit(message: UIMessage) {
   if (editingMessageId.value) return
 
+  editDraft.value = undefined
   editingMessageId.value = message.id
 }
 
 async function saveEdit(message: UIMessage, text: string) {
   if (!canSend()) return
-  try {
-    await $fetch(`/api/chats/${data.value!.id}/messages`, {
-      method: 'DELETE',
-      headers: { [headerName]: csrf, ...operatorHeaders() },
-      body: { messageId: message.id, type: 'edit' }
-    })
-  } catch {
-    toast.add({ description: 'Не удалось сохранить сообщение.', icon: 'i-bx24-outline-alert', color: 'danger' })
-    return
-  }
-
+  if (status.value === 'submitted' || status.value === 'streaming' || pendingEdit) return
+  if (status.value === 'error') clearError()
+  pendingEdit = { history: messages.value.slice(), id: message.id, text }
   editingMessageId.value = null
-  sendMessage({ text, messageId: message.id })
+  try {
+    await sendMessage({ text, messageId: message.id }, { body: { edit: true } })
+  } finally {
+    pendingEdit = undefined
+  }
 }
 
 async function regenerateMessage(message: UIMessage) {
   if (!canSend()) return
+  if (pendingRetry || status.value === 'submitted' || status.value === 'streaming') return
+  const history = messages.value.slice()
+  const last = history[history.length - 1]
+  if (!last) return
+  pendingRetry = { id: message.id, saved: false }
+  queuePaused = true
   try {
-    await $fetch(`/api/chats/${data.value!.id}/messages`, {
-      method: 'DELETE',
-      headers: { [headerName]: csrf, ...operatorHeaders() },
-      body: { messageId: message.id, type: 'regenerate' }
-    })
-  } catch {
-    toast.add({ description: 'Не удалось повторить генерацию.', icon: 'i-bx24-outline-alert', color: 'danger' })
-    return
+    await regenerate({ messageId: message.id, body: { retry: { answer: message.id, last: last.id } } })
+  } finally {
+    const saved = pendingRetry.saved
+    pendingRetry = undefined
+    if (saved) {
+      queuePaused = false
+      sendNext()
+    } else {
+      messages.value = history
+      clearError()
+    }
   }
-
-  regenerate({ messageId: message.id })
 }
 
 function getVote(messageId: string) {
@@ -289,6 +338,8 @@ onMounted(() => {
                 :message="message"
                 :streaming="streaming"
                 :editing="isOwner && editingMessageId === message.id"
+                :edit-draft="editingMessageId === message.id ? editDraft : undefined"
+                :edit-busy="status === 'submitted' || status === 'streaming'"
                 @save="saveEdit"
                 @cancel-edit="editingMessageId = null"
               />
@@ -307,6 +358,17 @@ onMounted(() => {
             </template>
 
             <template v-if="isOwner" #footer>
+              <div v-if="failure" role="alert" class="flex flex-wrap items-center gap-2 rounded-lg bg-default p-3 text-sm text-highlighted">
+                <span class="min-w-0 break-words">{{ failure.description }}</span>
+                <B24Button v-if="failure.restore" label="Добавить отклонённый вопрос в поле" @click="restoreQuestion" />
+                <B24Button
+                  v-else-if="failure.retry === 'draft'"
+                  label="Повторить"
+                  :disabled="uploading || (!input.trim() && !uploadedFiles.length)"
+                  @click="handleSubmit()"
+                />
+                <B24Button v-else-if="failure.retry === 'answer'" label="Повторить" @click="retryAnswer" />
+              </div>
               <ChatPrompt
                 v-model="input"
                 v-model:files="promptFiles"
@@ -319,7 +381,7 @@ onMounted(() => {
                 @submit="handleSubmit"
                 @send="onSend"
                 @stop="stop()"
-                @reload="canSend() && regenerate()"
+                @reload="retryAnswer"
               />
             </template>
           </B24ChatMessages>

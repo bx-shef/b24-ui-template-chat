@@ -8,7 +8,12 @@ await useFetch<ChatProviderStatus>('/api/model', { key: 'chat-provider' })
 
 useHead({
   meta: [{ key: 'theme-color', name: 'theme-color', content: color }],
-  link: [{ rel: 'canonical', href: 'https://chat.templates.bx-shef.by/' }],
+  link: [
+    { rel: 'canonical', href: 'https://chat.templates.bx-shef.by/' },
+    { rel: 'icon', href: '/favicon.ico' },
+    { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+    { rel: 'manifest', href: '/manifest.webmanifest' }
+  ],
   htmlAttrs: { lang: 'ru' }
 })
 useSeoMeta({ robots: () => route.path === '/' ? 'index, follow' : 'noindex, nofollow, noarchive' })

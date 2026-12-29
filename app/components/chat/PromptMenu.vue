@@ -2,6 +2,7 @@
 import type { DropdownMenuItem } from '@bxshefby/b24ui-nuxt/components/DropdownMenu.vue'
 
 const props = defineProps<{
+  textOnly: boolean
   open: () => void
 }>()
 
@@ -13,15 +14,16 @@ defineShortcuts({
   meta_u: {
     usingInput: true,
     handler: () => {
-      props.open()
+      if (!props.textOnly) props.open()
     }
   }
 })
 
 const items = computed<DropdownMenuItem[][]>(() => [[{
-  label: 'Добавить файлы или фото',
+  label: props.textOnly ? 'В демо только текст' : 'Добавить файлы или фото',
+  disabled: props.textOnly,
   icon: 'i-bx24-outline-attach',
-  kbds: ['meta', 'U'],
+  kbds: props.textOnly ? undefined : ['meta', 'U'],
   onSelect: () => props.open()
 }], [{
   label: 'Поиск в интернете',

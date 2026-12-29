@@ -2,8 +2,8 @@
 const input = ref('')
 const loading = ref(false)
 const chatId = crypto.randomUUID()
-const { canSend } = useModels()
-const toast = useToast()
+const { canSend, provider } = useModels()
+const sendError = ref('')
 
 const { user } = useUserSession()
 
@@ -30,6 +30,7 @@ const { csrf, headerName } = useCsrf()
 
 async function createChat(prompt: string) {
   if (loading.value) return
+  sendError.value = ''
   input.value = prompt
   if (!canSend()) return
   loading.value = true
@@ -58,7 +59,7 @@ async function createChat(prompt: string) {
   } catch (error) {
     // Текст отказа сервера (длина, вложения) полезнее общей фразы: повтор того же запроса не поможет
     const reason = (error as { data?: { message?: string } }).data?.message
-    toast.add({ description: reason || 'Не удалось создать чат. Попробуйте ещё раз.', color: 'danger' })
+    sendError.value = reason || 'Не удалось создать чат. Попробуйте ещё раз.'
   } finally {
     loading.value = false
   }
@@ -120,6 +121,10 @@ const quickChats = [
           </h1>
           <B24Button to="/demo" label="Сценарии и виджеты чата" class="self-start" />
 
+          <p v-if="!provider?.configured" role="status" class="text-sm text-highlighted">
+            Модель не подключена. Отправка станет доступна после настройки сервера.
+          </p>
+
           <ChatPrompt
             v-model="input"
             v-model:files="promptFiles"
@@ -130,7 +135,12 @@ const quickChats = [
             @submit="onSubmit"
           />
 
-          <div class="flex flex-wrap gap-2">
+          <div v-if="sendError" role="alert" class="flex flex-wrap items-center gap-2 text-sm text-highlighted">
+            <span class="break-words">{{ sendError }}</span>
+            <B24Button label="Повторить" :disabled="loading || uploading || (!input.trim() && !uploadedFiles.length)" @click="onSubmit" />
+          </div>
+
+          <div class="chat-suggestions flex flex-wrap gap-2">
             <B24Button
               v-for="quickChat in quickChats"
               :key="quickChat.label"
@@ -139,6 +149,13 @@ const quickChats = [
               size="sm"
               color="air-secondary-no-accent"
               rounded
+              class="max-w-full"
+              :b24ui="{
+                base: 'h-auto',
+                baseLine: 'min-h-(--ui-btn-height) h-auto py-1',
+                label: 'min-w-0 h-auto',
+                labelInner: 'whitespace-normal leading-tight text-start'
+              }"
               @click="createChat(quickChat.label)"
             />
           </div>

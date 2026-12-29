@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -22,7 +23,7 @@ function browserSession(origin, forwarded) {
     if (forwarded) headers['x-forwarded-for'] = forwarded
     if (csrf) headers['csrf-token'] = csrf
     if (token) headers.authorization = 'Bearer ' + token
-    if (body) {
+    if (body && !(body instanceof FormData)) {
       headers['content-type'] = 'application/json'
       body = JSON.stringify(body)
     }
@@ -39,14 +40,12 @@ function browserSession(origin, forwarded) {
   }
 }
 
-test('open demo answers without a code, and limits requests, lengths and provider failures', { timeout: 60_000 }, async (t) => {
-  let mode = 'ok'
-  let calls = 0
+async function startDemo(t, control = { calls: 0 }) {
   const provider = createServer(async (req, res) => {
     req.resume()
     await once(req, 'end')
-    calls++
-    if (mode === 'balance') {
+    control.calls++
+    if (control.mode === 'balance') {
       res.writeHead(402, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: { message: 'Insufficient Balance' } }))
       return
@@ -71,7 +70,7 @@ test('open demo answers without a code, and limits requests, lengths and provide
     env: {
       NODE_ENV: 'production', HOST: '127.0.0.1', PORT: String(port), CHAT_DATA_DIR: dir,
       CHAT_PROVIDER: 'compatible', CHAT_BASE_URL: 'http://127.0.0.1:' + providerPort + '/v1',
-      CHAT_API_KEY: 'sk-secret-provider-key', CHAT_MODEL: 'm', CHAT_PUBLIC_ACCESS: '1',
+      CHAT_API_KEY: 'sk-secret-provider-key', CHAT_MODEL: 'm', CHAT_PUBLIC_ACCESS: '1', CHAT_OPERATOR_TOKEN: 'fixture-operator',
       CHAT_LIMIT_VISITOR_PER_HOUR: '3', CHAT_LIMIT_STAND_PER_DAY: '6', CHAT_LIMIT_PROMPT_CHARS: '50', CHAT_LIMIT_CHAT_MESSAGES: '6'
     }
   })
@@ -90,6 +89,12 @@ test('open demo answers without a code, and limits requests, lengths and provide
     await delay(100)
   }
 
+  return { origin, logs: () => output }
+}
+
+test('open demo answers without a code, and limits requests, lengths and provider failures', { timeout: 60_000 }, async (t) => {
+  const control = { calls: 0, mode: 'ok' }
+  const { origin, logs } = await startDemo(t, control)
   const settings = await (await fetch(origin + '/api/model')).json()
   assert.equal(settings.configured, true)
   assert.equal(settings.requiresToken, false)
@@ -108,6 +113,13 @@ test('open demo answers without a code, and limits requests, lengths and provide
   }
 
   const first = await visitor('203.0.113.1')
+  const upload = '/api/upload/' + crypto.randomUUID()
+  const body = new FormData()
+  body.append('files', new File(['demo'], 'example.txt', { type: 'text/plain' }))
+  await first(upload, { method: 'PUT', body, status: 401 })
+  await first(upload, { method: 'PUT', body, token: 'invalid', status: 401 })
+  await first(upload, { method: 'PUT', body, token: 'fixture-operator' })
+
   const { id, response } = await ask(first, 'Вопрос без кода')
   assert.match(response.text, /модели/)
   const chat = (await first('/api/chats/' + id)).json()
@@ -115,15 +127,15 @@ test('open demo answers without a code, and limits requests, lengths and provide
 
   // Длина вопроса: и при создании чата, и при отправке.
   await first('/api/chats', { method: 'POST', body: { id: crypto.randomUUID(), message: { role: 'user', parts: [{ type: 'text', text: 'я'.repeat(51) }] } }, status: 413 })
-  const callsBefore = calls
+  const callsBefore = control.calls
   const long = await ask(first, 'я'.repeat(51), { id, create: false, status: 413 })
   assert.match(long.response.json().message, /сократите/)
-  assert.equal(calls, callsBefore)
+  assert.equal(control.calls, callsBefore)
 
   // Вложение посетителю не принимается: его текст ушёл бы в модель мимо лимита длины.
   const attachment = { id: crypto.randomUUID(), role: 'user', parts: [{ type: 'text', text: 'Прочитай' }, { type: 'file', mediaType: 'text/plain', url: '/api/files/' + crypto.randomUUID() }] }
   await first('/api/chats', { method: 'POST', body: { id: crypto.randomUUID(), message: attachment }, status: 400 })
-  assert.equal(calls, callsBefore)
+  assert.equal(control.calls, callsBefore)
 
   // Лимит посетителя: три ответа в час, четвёртый — 429 с понятным текстом и без обращения к модели.
   await ask(first, 'Второй', { id, create: false })
@@ -137,15 +149,183 @@ test('open demo answers without a code, and limits requests, lengths and provide
   await ask(second, 'Новый посетитель')
 
   // Сбой модели (нет средств): потоком приходит понятное сообщение, но не текст провайдера и не ключ.
-  mode = 'balance'
+  control.mode = 'balance'
   const failed = await ask(await visitor('203.0.113.3'), 'Вопрос при пустом балансе')
   assert.match(failed.response.text, /Баланс ключа провайдера исчерпан/)
   assert.ok(!failed.response.text.includes('sk-secret') && !failed.response.text.includes('Insufficient'))
-  mode = 'ok'
+  control.mode = 'ok'
 
   // Потолок стенда (6) общий для всех посетителей.
   await ask(await visitor('203.0.113.4'), 'Шестой ответ за сутки')
   const over = await ask(await visitor('203.0.113.5'), 'Седьмой', { status: 429 })
   assert.match(over.response.json().message, /Дневной лимит/)
-  assert.ok(!output.includes('sk-secret-provider-key'), 'ключ не попадает в журнал сервера')
+  assert.ok(!logs().includes('sk-secret-provider-key'), 'ключ не попадает в журнал сервера')
+})
+
+test('После 413 и 503 повтор сохраняет исправленный вопрос и его идентификатор', { skip: !process.env.CHAT_BROWSER_TESTS }, async t => {
+  const { chromium } = createRequire(import.meta.url)('playwright')
+  const { origin } = await startDemo(t)
+
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await page.goto(origin)
+  const input = page.locator('textarea').first()
+  await input.fill('Первый вопрос')
+  await input.press('Enter')
+  await page.getByText('Ответ модели', { exact: true }).first().waitFor()
+
+  const long = 'я'.repeat(51)
+  const submissions = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith(new URL(page.url()).pathname.replace('/chat/', '/api/chats/'))) {
+      submissions.push(request.postDataJSON().trigger)
+    }
+  })
+  const rejected = page.waitForResponse(response => response.status() === 413)
+  await input.fill(long)
+  await input.press('Enter')
+  await rejected
+  await page.waitForFunction(text => {
+    const field = document.querySelector('textarea')
+    return field?.value === text && !field.disabled
+  }, long)
+  const retryDraft = page.getByRole('alert').getByRole('button', { name: 'Повторить', exact: true })
+  await retryDraft.waitFor()
+  await input.fill('Короткий вопрос')
+  const endpoint = new URL(page.url()).pathname.replace('/chat/', '/api/chats/')
+  let attempted
+  await page.route('**' + endpoint, route => {
+    attempted = route.request().postDataJSON().message
+    return route.fulfill({ status: 503, json: { message: 'Временный сбой' } })
+  }, { times: 1 })
+  await retryDraft.click()
+  await page.getByText('Временный сбой').waitFor()
+  const accepted = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith(endpoint))
+  await retryDraft.click()
+  assert.deepEqual((await accepted).postDataJSON().message, attempted)
+  await retryDraft.waitFor({ state: 'hidden' })
+  await page.getByText('Ответ модели', { exact: true }).nth(1).waitFor()
+  assert.deepEqual(submissions, ['submit-message', 'submit-message', 'submit-message'])
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
+  await page.getByText('Короткий вопрос', { exact: true }).waitFor()
+  assert.equal(await page.getByText(long, { exact: true }).count(), 0)
+})
+
+test('Отказ в правке сохраняет историю, принятая правка заменяет продолжение', { skip: !process.env.CHAT_BROWSER_TESTS }, async t => {
+  const { chromium } = createRequire(import.meta.url)('playwright')
+  const { origin } = await startDemo(t)
+
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await page.goto(origin)
+  const input = page.locator('textarea').first()
+  await input.fill('Первый вопрос')
+  await input.press('Enter')
+  await page.getByText('Ответ модели', { exact: true }).first().waitFor()
+
+  await input.fill('Второй вопрос')
+  const posted = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/api/chats/'))
+  await input.press('Enter')
+  await (await posted).finished()
+  await page.getByText('Ответ модели', { exact: true }).nth(1).waitFor()
+  const api = new URL(page.url()).pathname.replace('/chat/', '/api/chats/')
+  const history = () => page.evaluate(async path => (await (await fetch(path)).json()).messages, api)
+  const before = await history()
+  assert.equal(before.length, 4)
+  const deletes = []
+  page.on('request', req => {
+    if (req.method() === 'DELETE') deletes.push(req.url())
+  })
+  const edit = page.getByRole('button', { name: 'Редактировать сообщение' }).first()
+  const save = page.getByRole('button', { name: 'Сохранить' })
+  await edit.click()
+  const long = 'я'.repeat(51)
+  await page.locator('textarea').first().fill(long)
+  const rejected = page.waitForResponse(response => response.status() === 413)
+  await save.click()
+  await rejected
+  await save.waitFor()
+  assert.equal(await page.locator('textarea').first().inputValue(), long)
+  assert.deepEqual(await history(), before)
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
+  await page.getByText('Второй вопрос', { exact: true }).first().waitFor()
+  assert.deepEqual(await history(), before)
+  await edit.click()
+  await page.locator('textarea').first().fill('Правка')
+  const accepted = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith(api))
+  await save.click()
+  await (await accepted).finished()
+  await page.getByText('Ответ модели', { exact: true }).first().waitFor()
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
+  await page.getByText('Правка', { exact: true }).first().waitFor()
+  const after = await history()
+  assert.equal(after.length, 2)
+  assert.equal(after[0].id, before[0].id)
+  assert.equal(after[0].parts[0].text, 'Правка')
+  assert.equal(after[1].role, 'assistant')
+  assert.notEqual(after[1].id, before[1].id)
+  assert.deepEqual(deletes, [])
+})
+
+test('Повтор ответа сохраняет историю при отказе и заменяет продолжение только после успеха', { skip: !process.env.CHAT_BROWSER_TESTS }, async t => {
+  const { chromium } = createRequire(import.meta.url)('playwright')
+  const { origin } = await startDemo(t)
+
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await page.goto(origin)
+  const input = page.locator('textarea').first()
+  await input.fill('Первый вопрос')
+  await input.press('Enter')
+  await page.getByText('Ответ модели', { exact: true }).first().waitFor()
+
+  await input.fill('Второй вопрос')
+  const posted = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('/api/chats/'))
+  await input.press('Enter')
+  await (await posted).finished()
+  await page.getByText('Ответ модели', { exact: true }).nth(1).waitFor()
+  const api = new URL(page.url()).pathname.replace('/chat/', '/api/chats/')
+  const history = () => page.evaluate(async path => (await (await fetch(path)).json()).messages, api)
+  const before = await history()
+  assert.equal(before.length, 4)
+  const deletes = []
+  page.on('request', req => {
+    if (req.method() === 'DELETE') deletes.push(req.url())
+  })
+
+  const retry = page.getByRole('button', { name: 'Повторить ответ' }).first()
+  await page.route('**' + api, route => route.fulfill({ status: 503, json: { message: 'Тестовый сбой' } }), { times: 1 })
+  const rejected = page.waitForResponse(response => response.status() === 503)
+  await retry.click()
+  await rejected
+  await page.getByText('Второй вопрос', { exact: true }).first().waitFor()
+  assert.deepEqual(await history(), before)
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
+  await page.getByText('Второй вопрос', { exact: true }).first().waitFor()
+  assert.deepEqual(await history(), before)
+
+  const accepted = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith(api))
+  await retry.click()
+  const response = await accepted
+  assert.equal(response.status(), 200)
+  assert.deepEqual(response.request().postDataJSON().retry, { answer: before[1].id, last: before[3].id })
+  assert.match(await response.text(), /data-replaced/)
+  await retry.waitFor()
+  assert.equal(await page.getByText('Второй вопрос', { exact: true }).count(), 0)
+  await page.reload()
+  await page.waitForFunction(() => document.querySelector('#__nuxt')?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false)
+  await retry.waitFor()
+  const after = await history()
+  assert.equal(after.length, 2)
+  assert.deepEqual(after[0], before[0])
+  assert.equal(after[1].role, 'assistant')
+  assert.notEqual(after[1].id, before[1].id)
+  assert.deepEqual(deletes, [])
 })

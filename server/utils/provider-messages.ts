@@ -4,9 +4,10 @@ import { createError } from 'nuxt/server'
 import { getChatDatabase, schema } from './chat-database'
 
 /** Resolve files directly from the private volume. Never fetch client-supplied URLs. */
-export async function messagesForProvider(chatId: string, owner: string) {
+export async function messagesForProvider(chatId: string, owner: string, limit?: number) {
   const db = await getChatDatabase()
   const rows = await db.query.messages.findMany({
+    limit,
     where: eq(schema.messages.chatId, chatId),
     orderBy: [asc(schema.messages.createdAt), sql`rowid`]
   })

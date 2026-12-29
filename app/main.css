@@ -18,3 +18,8 @@ html.dark .shiki span {
   font-weight: var(--shiki-dark-font-weight) !important;
   text-decoration: var(--shiki-dark-text-decoration) !important;
 }
+
+.chat-suggestions .ui-btn:focus-visible {
+  outline: 2px solid var(--ui-color-base-1);
+  outline-offset: 2px;
+}
