@@ -26,7 +26,7 @@ jobs:
           npm run build
           bash scripts/prepare-vibecode.sh
       - id: pack
-        uses: bx-shef/b24-ui-template-starter@d1b353677bd70d9c6ea3aed903c1189030b12898
+        uses: bx-shef/b24-ui-template-starter@d37736aec185b1bfef7ea461e7db4f20eba3b7cd
         with:
           profile: nitro
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -60,7 +60,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/vibecode.tgz" -C vibe-dist
           jq -e --arg sha "$GITHUB_SHA" '.revision == $sha' vibe-dist/public/vibecode-build.json
       - id: send
-        uses: bx-shef/b24-ui-template-starter@d1b353677bd70d9c6ea3aed903c1189030b12898
+        uses: bx-shef/b24-ui-template-starter@d37736aec185b1bfef7ea461e7db4f20eba3b7cd
         env:
           VIBE_API_KEY: ${{ secrets.VIBE_API_KEY }}
           VIBE_ENV_JSON: ${{ secrets.VIBE_ENV_JSON }}
