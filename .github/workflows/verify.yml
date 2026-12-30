@@ -41,7 +41,7 @@ jobs:
           npm run build
           bash scripts/prepare-vibecode.sh
       - id: pack
-        uses: bx-shef/b24-ui-template-starter@d37736aec185b1bfef7ea461e7db4f20eba3b7cd
+        uses: bx-shef/b24-ui-template-starter@3b512727b0daf56bc914d43a1dd987028aa82ba4
         with:
           profile: nitro
       - name: Запускать браузерные тесты на распакованном приложении
