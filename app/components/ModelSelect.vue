@@ -18,7 +18,7 @@ const modelItems = computed(() => models.value.map(item => {
     :icon="modelItems.find(item => item.value === model)?.icon"
     :b24ui="{ item: 'rounded-md data-highlighted:bg-elevated', viewport: 'p-1' }"
     value-key="value"
-    aria-label="Модель"
+    :aria-label="[modelItems.find(item => item.value === model)?.label, 'Модель'].filter(Boolean).join(' — ')"
   />
   <B24Modal v-model:open="accessOpen" :b24ui="{ body: 'pb-6' }" title="Подключение к модели">
     <B24Button

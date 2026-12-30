@@ -119,6 +119,7 @@ const quickChats = [
           <h1 class="text-3xl sm:text-4xl text-highlighted font-bold">
             {{ greeting }}
           </h1>
+          <B24Button to="/demo" label="Сценарии и виджеты чата" class="self-start" />
 
           <p v-if="!provider?.configured" role="status" class="text-sm text-highlighted">
             Модель не подключена. Отправка станет доступна после настройки сервера.

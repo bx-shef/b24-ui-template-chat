@@ -74,6 +74,8 @@ defineShortcuts({
 <template>
   <B24DashboardGroup unit="px">
     <B24DashboardSidebar
+      role="complementary"
+      aria-label="Чаты"
       id="default"
       v-model:open="sidebarOpen"
       :min-size="192"
@@ -96,6 +98,7 @@ defineShortcuts({
 
       <template #default="{ collapsed }">
         <B24NavigationMenu
+          aria-label="Действия чата"
           :items="[{
             label: 'Новый чат',
             to: '/',
@@ -126,6 +129,7 @@ defineShortcuts({
         </B24NavigationMenu>
 
         <B24NavigationMenu
+          aria-label="История чатов"
           v-if="!collapsed"
           :items="items"
           :collapsed="collapsed"
@@ -183,8 +187,8 @@ defineShortcuts({
       }, ...groups]"
     />
 
-    <div class="flex-1 flex min-h-0 m-2 sm:m-4 lg:ml-0 rounded-lg ring ring-default bg-default/75 shadow-sm min-w-0 overflow-hidden">
+    <main class="flex-1 flex min-h-0 m-2 sm:m-4 lg:ml-0 rounded-lg ring ring-default bg-default/75 shadow-sm min-w-0 overflow-hidden">
       <slot />
-    </div>
+    </main>
   </B24DashboardGroup>
 </template>

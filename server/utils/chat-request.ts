@@ -27,8 +27,8 @@ export async function readChatBytes(event: ChatEvent, limit: number) {
   return Buffer.concat(chunks)
 }
 
-export async function readChatPayload<T extends z.ZodType>(event: ChatEvent, schema: T): Promise<z.output<T>> {
-  const content = await readChatBytes(event, 1024 * 1024)
+export async function readChatPayload<T extends z.ZodType>(event: ChatEvent, schema: T, limit = 1024 * 1024): Promise<z.output<T>> {
+  const content = await readChatBytes(event, limit)
   try {
     return schema.parse(JSON.parse(content.toString('utf8')))
   } catch {
