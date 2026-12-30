@@ -2,6 +2,8 @@
 
 # Chat · Bitrix24 UI
 
+[![Поддерживается деплой в Битрикс24 Вайбкод](https://img.shields.io/badge/%D0%91%D0%B8%D1%82%D1%80%D0%B8%D0%BA%D1%8124-%D0%92%D0%B0%D0%B9%D0%B1%D0%BA%D0%BE%D0%B4-147D93)](docs/VIBECODE.md#github-actions)
+
 Чат с ИИ на Nuxt и Bitrix24 UI — шаблон для команд, которым нужен свой чат с потоковыми ответами, историей диалогов и подключением модели на сервере.
 
 [![Chat — готовый шаблон приложения](screenshots/readme-cover.webp)](https://chat.templates.bx-shef.by/)
@@ -106,3 +108,11 @@ node .output/server/index.mjs
 - Лимиты вложений в байтах задают `CHAT_UPLOAD_TOTAL_BYTES` для всего хранилища и `CHAT_UPLOAD_OWNER_BYTES` для одного владельца.
 - `CHAT_PUBLIC_ACCESS=1` открывает доступ без кода. До включения ограничьте расходы у провайдера. `CHAT_LIMIT_VISITOR_PER_HOUR` задаёт число ответов на посетителя в час, `CHAT_LIMIT_STAND_PER_DAY` — суточный предел на весь сервер.
 - `CHAT_LIMIT_PROMPT_CHARS` ограничивает длину запроса, `CHAT_LIMIT_CHAT_MESSAGES` — число сообщений в диалоге, `CHAT_LIMIT_OUTPUT_TOKENS` — объём ответа в токенах, `CHAT_LIMIT_MODEL_TIMEOUT_MS` — время ожидания в миллисекундах.
+
+## Развёртывание
+
+### Битрикс24 Вайбкод
+
+1. [Настройте доступ к серверу](docs/VIBECODE.md#github-actions) один раз.
+2. В GitHub откройте **Actions → Вайбкод → Run workflow** и выберите `main`.
+3. После успешного запуска откройте приложение в кабинете Вайбкода.

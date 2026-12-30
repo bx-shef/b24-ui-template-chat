@@ -1,0 +1,78 @@
+name: Вайбкод
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: vibecode-test
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Собрать приложение с ревизией
+        run: |
+          printf '{"revision":"%s"}\n' "$GITHUB_SHA" > public/vibecode-build.json
+          cp public/vibecode-build.json server/vibecode-build.json
+          npm run build
+          bash scripts/prepare-vibecode.sh
+      - id: pack
+        uses: bx-shef/b24-ui-template-starter@d37736aec185b1bfef7ea461e7db4f20eba3b7cd
+        with:
+          profile: nitro
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vibecode-build
+          path: ${{ steps.pack.outputs.archive }}
+          retention-days: 3
+          if-no-files-found: error
+  deploy:
+    needs: build
+    environment: vibecode-test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: vibecode-build
+          path: ${{ runner.temp }}
+      - name: Сверить main и ревизию приложения
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          mkdir vibe-dist
+          tar -xzf "$RUNNER_TEMP/vibecode.tgz" -C vibe-dist
+          jq -e --arg sha "$GITHUB_SHA" '.revision == $sha' vibe-dist/public/vibecode-build.json
+      - id: send
+        uses: bx-shef/b24-ui-template-starter@d37736aec185b1bfef7ea461e7db4f20eba3b7cd
+        env:
+          VIBE_API_KEY: ${{ secrets.VIBE_API_KEY }}
+          VIBE_ENV_JSON: ${{ secrets.VIBE_ENV_JSON }}
+        with:
+          profile: nitro
+          server: ${{ secrets.VIBE_SERVER_ID || vars.VIBE_SERVER_ID }}
+          base: current
+          deploy: 'true'
+      - name: Записать результат
+        env:
+          SNAPSHOT: ${{ steps.send.outputs.version }}
+          OPERATION: ${{ steps.send.outputs.operation }}
+          HEALTH: ${{ steps.send.outputs.health }}
+        run: |
+          printf 'Chat Nuxt `%s`, snapshot `%s`, operation `%s`, health `%s`\n' "$GITHUB_SHA" "$SNAPSHOT" "$OPERATION" "$HEALTH" >> "$GITHUB_STEP_SUMMARY"

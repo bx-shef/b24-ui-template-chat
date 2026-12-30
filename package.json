@@ -53,10 +53,10 @@
   },
   "overrides": {
     "@mapbox/node-pre-gyp": {
-      "tar": "8.1.0"
+      "tar": "8.2.3"
     },
     "readdir-glob": {
-      "minimatch": "11.0.10"
+      "minimatch": "11.0.31"
     },
     "@bxshefby/b24ui-nuxt": {
       "@bxshefby/icons-json": "$@bxshefby/icons-json"
