@@ -34,17 +34,37 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test --if-present
-      - run: npm run build
+      - name: Собрать приложение с ревизией
+        run: |
+          printf '{"revision":"%s"}\n' "$GITHUB_SHA" > public/vibecode-build.json
+          cp public/vibecode-build.json server/vibecode-build.json
+          npm run build
+          bash scripts/prepare-vibecode.sh
+      - id: pack
+        uses: bx-shef/b24-ui-template-starter@d1b353677bd70d9c6ea3aed903c1189030b12898
+        with:
+          profile: nitro
+      - name: Запускать браузерные тесты на распакованном приложении
+        env:
+          ARCHIVE: ${{ steps.pack.outputs.archive }}
+        run: |
+          mkdir "$RUNNER_TEMP/preview"
+          cd "$RUNNER_TEMP/preview"
+          tar -xzf "$ARCHIVE"
+          jq -e --arg sha "$GITHUB_SHA" '.revision == $sha' public/vibecode-build.json
       - name: Chromium на собранном приложении
         run: |
           set -euo pipefail
           npm install --prefix "$RUNNER_TEMP/browser" --no-save --ignore-scripts playwright@1.58.2
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" CHAT_BROWSER_TESTS=1 npm run test:integration
-          CHAT_PUBLIC_ACCESS=1 PORT=4173 HOST=127.0.0.1 node .output/server/index.mjs >"$RUNNER_TEMP/template.log" 2>&1 &
+          cd "$RUNNER_TEMP/preview"
+          CHAT_PUBLIC_ACCESS=1 PORT=4173 HOST=127.0.0.1 node server/index.mjs >"$RUNNER_TEMP/template.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           curl -fsSL --retry 25 --retry-all-errors --retry-delay 1 http://127.0.0.1:4173/ -o /dev/null || { cat "$RUNNER_TEMP/template.log"; exit 1; }
+          curl -fsS http://127.0.0.1:4173/api/health | jq -e --arg sha "$GITHUB_SHA" '.ok and .revision == $sha'
+          cd "$GITHUB_WORKSPACE"
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tests/browser.cjs
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node tests/demo-browser.cjs
 
